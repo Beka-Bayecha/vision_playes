@@ -685,7 +685,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.camera_alt_outlined),
+                leading: const Icon(Icons.screenshot_monitor_rounded),
                 title: const Text('Capture frame'),
                 onTap: () {
                   Navigator.pop(context);
@@ -693,7 +693,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.subtitles_outlined),
+                leading: const Icon(Icons.closed_caption_rounded),
                 title: const Text('Subtitles'),
                 onTap: () {
                   Navigator.pop(context);
@@ -713,7 +713,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.gif_box_outlined),
+                leading: const Icon(Icons.gif_box_rounded),
                 title: const Text('Create GIF'),
                 enabled: widget.media.kind != MediaKind.stream,
                 subtitle: widget.media.kind == MediaKind.stream
@@ -759,7 +759,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.speed_rounded),
+                leading: const Icon(Icons.slow_motion_video_rounded),
                 title: const Text('Playback speed'),
                 subtitle: Text(
                   '${(_audioOnlyMode ? (_audioPlayer?.speed ?? 1) : (controller?.value.playbackSpeed ?? 1)).toStringAsFixed(2)}×',
@@ -790,7 +790,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.aspect_ratio_rounded),
+                leading: const Icon(Icons.crop_free_rounded),
                 title: const Text('Aspect ratio'),
                 onTap: () {
                   Navigator.pop(context);
@@ -818,7 +818,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           children: [
             for (final speed in speeds)
               ListTile(
-                leading: const Icon(Icons.speed_rounded),
+                leading: const Icon(Icons.slow_motion_video_rounded),
                 title: Text(
                   speed == 1 ? '1× Normal' : '${speed.toStringAsFixed(2)}×',
                 ),
@@ -1052,7 +1052,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.subtitles_outlined),
+                  leading: const Icon(Icons.closed_caption_rounded),
                   title: const Text('Load SRT or WebVTT file'),
                   subtitle: Text(
                     _subtitleError ??
@@ -1268,7 +1268,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               Positioned(
                 left: 20,
                 right: 20,
-                bottom: 92 + _captionOffset,
+                bottom: 160 + _captionOffset,
                 child: Center(
                   child: ClosedCaption(
                     text: controller.value.caption.text,
@@ -1299,11 +1299,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 onFullscreen: _toggleFullscreen,
                 onMoreOptions: _showVideoOptions,
                 onScreenshot: _captureScreenshot,
+                onCreateGif: () => unawaited(_openTrimmer(asGif: true)),
+                canCreateGif: widget.media.kind != MediaKind.stream,
                 onSubtitles: _showSubtitleOptions,
-                onPictureInPicture: _enterPictureInPicture,
-                onShare: _shareCurrentVideo,
                 onPreviousVideo: _playPreviousVideo,
                 onNextVideo: _playNextVideo,
+                onAspectOptions: () => unawaited(_showAspectOptions()),
+                onSpeedOptions: () => unawaited(_showSpeedOptions()),
                 onToggleAudioOnly: _toggleAudioOnly,
                 onLock: () => setState(() {
                   _locked = true;
@@ -1523,11 +1525,13 @@ class _PlayerControls extends StatelessWidget {
     required this.onFullscreen,
     required this.onMoreOptions,
     required this.onScreenshot,
+    required this.onCreateGif,
+    required this.canCreateGif,
     required this.onSubtitles,
-    required this.onPictureInPicture,
-    required this.onShare,
     required this.onPreviousVideo,
     required this.onNextVideo,
+    required this.onAspectOptions,
+    required this.onSpeedOptions,
     required this.onToggleAudioOnly,
     required this.onLock,
   });
@@ -1545,17 +1549,18 @@ class _PlayerControls extends StatelessWidget {
   final VoidCallback onFullscreen;
   final VoidCallback onMoreOptions;
   final VoidCallback onScreenshot;
+  final VoidCallback onCreateGif;
+  final bool canCreateGif;
   final VoidCallback onSubtitles;
-  final VoidCallback onPictureInPicture;
-  final VoidCallback onShare;
   final VoidCallback onPreviousVideo;
   final VoidCallback onNextVideo;
+  final VoidCallback onAspectOptions;
+  final VoidCallback onSpeedOptions;
   final VoidCallback onToggleAudioOnly;
   final VoidCallback onLock;
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 700;
     final durationMs = duration.inMilliseconds;
     final positionMs = position.inMilliseconds
         .clamp(0, math.max(1, durationMs))
@@ -1583,9 +1588,9 @@ class _PlayerControls extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: 4,
-          left: 8,
-          right: 8,
+          top: 12,
+          left: 16,
+          right: 16,
           child: Row(
             children: [
               _PlayerToolButton(
@@ -1596,6 +1601,7 @@ class _PlayerControls extends StatelessWidget {
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       media.title,
@@ -1603,9 +1609,10 @@ class _PlayerControls extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         color: Colors.white,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 20,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w500,
                       ),
-                      textAlign: TextAlign.center,
                     ),
                     if (audioOnly)
                       const Text(
@@ -1619,73 +1626,166 @@ class _PlayerControls extends StatelessWidget {
                   ],
                 ),
               ),
-              _PlayerToolButton(
-                tooltip: audioOnly ? 'Return to video' : 'Listen to audio only',
-                onPressed: onToggleAudioOnly,
-                icon: audioOnly
-                    ? Icons.videocam_rounded
-                    : Icons.headphones_rounded,
-              ),
-              _PlayerToolButton(
-                tooltip: 'Capture video frame',
-                icon: Icons.camera_alt_outlined,
-                onPressed: onScreenshot,
-              ),
-              _PlayerToolButton(
-                tooltip: 'Subtitles',
-                icon: Icons.subtitles_outlined,
-                onPressed: onSubtitles,
-              ),
-              _PlayerToolButton(
-                tooltip: 'Picture-in-picture',
-                icon: Icons.picture_in_picture_alt_rounded,
-                onPressed: onPictureInPicture,
-              ),
-              _PlayerToolButton(
-                tooltip: 'Share video',
-                icon: Icons.ios_share_rounded,
-                onPressed: onShare,
-              ),
-              _PlayerToolButton(
-                tooltip: 'More player options',
-                icon: Icons.more_vert_rounded,
-                onPressed: onMoreOptions,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xE61A1A1A),
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _PlayerToolButton(
+                      tooltip: audioOnly
+                          ? 'Return to video'
+                          : 'Listen to audio only',
+                      onPressed: onToggleAudioOnly,
+                      icon: audioOnly
+                          ? Icons.videocam_rounded
+                          : Icons.headphones_rounded,
+                    ),
+                    TextButton(
+                      onPressed: onSubtitles,
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(40, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      child: const Text(
+                        'CC',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    _PlayerToolButton(
+                      tooltip: 'More player options',
+                      icon: Icons.more_vert_rounded,
+                      onPressed: onMoreOptions,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
-        if (wide)
-          Positioned(
-            top: 78,
-            right: 8,
-            bottom: 112,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+        Positioned(
+          top: 68,
+          left: 16,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xE61A1A1A),
+              borderRadius: BorderRadius.circular(26),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 _PlayerToolButton(
-                  tooltip: 'Audio, subtitles, and display',
-                  icon: Icons.tune_rounded,
-                  onPressed: onMoreOptions,
+                  tooltip: 'Capture video frame',
+                  icon: Icons.screenshot_monitor_rounded,
+                  onPressed: onScreenshot,
+                ),
+                _PlayerToolButton(
+                  tooltip: 'Create GIF',
+                  icon: Icons.gif_box_rounded,
+                  onPressed: canCreateGif ? onCreateGif : null,
                 ),
               ],
             ),
           ),
+        ),
+        Positioned.fill(
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _PlayerToolButton(
+                  tooltip: 'Previous video',
+                  icon: Icons.skip_previous_rounded,
+                  iconSize: 34,
+                  onPressed: onPreviousVideo,
+                ),
+                const SizedBox(width: 8),
+                _PlayerToolButton(
+                  tooltip: 'Back 10 seconds',
+                  icon: Icons.replay_10_rounded,
+                  iconSize: 32,
+                  onPressed: () => onSeek(-10),
+                ),
+                const SizedBox(width: 10),
+                IconButton(
+                  tooltip: playing ? 'Pause' : 'Play',
+                  onPressed: onPlayPause,
+                  color: Colors.white,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 56,
+                    height: 56,
+                  ),
+                  iconSize: 42,
+                  icon: Icon(
+                    playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                _PlayerToolButton(
+                  tooltip: 'Forward 10 seconds',
+                  icon: Icons.forward_10_rounded,
+                  iconSize: 32,
+                  onPressed: () => onSeek(10),
+                ),
+                const SizedBox(width: 8),
+                _PlayerToolButton(
+                  tooltip: 'Next video',
+                  icon: Icons.skip_next_rounded,
+                  iconSize: 34,
+                  onPressed: onNextVideo,
+                ),
+              ],
+            ),
+          ),
+        ),
         Positioned(
           left: 16,
-          right: wide ? 88 : 16,
-          bottom: 12,
+          right: 16,
+          bottom: 18,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28),
+                child: Row(
+                  children: [
+                    Text(
+                      formatDuration(positionMs),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      formatDuration(durationMs),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  trackHeight: 3,
+                  trackHeight: 3.5,
                   activeTrackColor: Colors.white,
-                  inactiveTrackColor: Colors.white38,
+                  inactiveTrackColor: Colors.white54,
                   thumbColor: Colors.white,
-                  overlayColor: Colors.white24,
+                  overlayColor: Colors.white12,
                   thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 8,
+                    enabledThumbRadius: 9,
                   ),
                 ),
                 child: Slider(
@@ -1698,109 +1798,47 @@ class _PlayerControls extends StatelessWidget {
                       : null,
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  children: [
-                    Text(
-                      formatDuration(positionMs),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '-${formatDuration(math.max(0, durationMs - positionMs).toInt())}',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: wide ? 30 : 8,
-                  vertical: 3,
+                width: math
+                    .min(MediaQuery.sizeOf(context).width - 48, 390)
+                    .toDouble(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 10,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.13),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.1),
-                  ),
+                  color: const Color(0xE61A1A1A),
+                  borderRadius: BorderRadius.circular(36),
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _PlayerToolButton(
-                          tooltip: 'Previous video',
-                          icon: Icons.keyboard_double_arrow_left_rounded,
-                          onPressed: onPreviousVideo,
-                        ),
-                        _PlayerToolButton(
-                          tooltip: 'Back 10 seconds',
-                          icon: Icons.chevron_left_rounded,
-                          onPressed: () => onSeek(-10),
-                        ),
-                        _PlayerToolButton(
-                          tooltip: 'Forward 10 seconds',
-                          icon: Icons.chevron_right_rounded,
-                          onPressed: () => onSeek(10),
-                        ),
-                        _PlayerToolButton(
-                          tooltip: 'Next video',
-                          icon: Icons.keyboard_double_arrow_right_rounded,
-                          onPressed: onNextVideo,
-                        ),
-                      ],
+                    _PlayerToolButton(
+                      tooltip: fullscreen ? 'Exit fullscreen' : 'Fullscreen',
+                      icon: fullscreen
+                          ? Icons.fullscreen_exit_rounded
+                          : Icons.fullscreen_rounded,
+                      iconSize: 23,
+                      onPressed: onFullscreen,
                     ),
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        IconButton(
-                          tooltip: 'Lock controls',
-                          onPressed: onLock,
-                          color: Colors.white,
-                          icon: const Icon(Icons.lock_open_rounded),
-                        ),
-                        IconButton(
-                          tooltip: playing ? 'Pause' : 'Play',
-                          onPressed: onPlayPause,
-                          style: IconButton.styleFrom(
-                            backgroundColor: AppColors.blue,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(54, 54),
-                          ),
-                          icon: Icon(
-                            playing
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            size: 34,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: fullscreen
-                              ? 'Exit fullscreen'
-                              : 'Fullscreen',
-                          onPressed: onFullscreen,
-                          color: Colors.white,
-                          icon: Icon(
-                            fullscreen
-                                ? Icons.fullscreen_exit_rounded
-                                : Icons.fullscreen_rounded,
-                          ),
-                        ),
-                      ],
+                    _PlayerToolButton(
+                      tooltip: 'Aspect ratio',
+                      icon: Icons.crop_free_rounded,
+                      iconSize: 23,
+                      onPressed: onAspectOptions,
+                    ),
+                    _PlayerToolButton(
+                      tooltip: 'Playback speed',
+                      icon: Icons.slow_motion_video_rounded,
+                      iconSize: 23,
+                      onPressed: onSpeedOptions,
+                    ),
+                    _PlayerToolButton(
+                      tooltip: 'Lock controls',
+                      icon: Icons.lock_open_rounded,
+                      iconSize: 23,
+                      onPressed: onLock,
                     ),
                   ],
                 ),
@@ -1818,11 +1856,13 @@ class _PlayerToolButton extends StatelessWidget {
     required this.tooltip,
     required this.icon,
     required this.onPressed,
+    this.iconSize = 21,
   });
 
   final String tooltip;
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -1832,7 +1872,7 @@ class _PlayerToolButton extends StatelessWidget {
     constraints: const BoxConstraints.tightFor(width: 40, height: 40),
     padding: EdgeInsets.zero,
     visualDensity: VisualDensity.compact,
-    icon: Icon(icon, size: 21),
+    icon: Icon(icon, size: iconSize),
   );
 }
 
