@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:photo_manager/photo_manager.dart';
 import 'package:video_trimmer/video_trimmer.dart';
 import 'package:vision_player/core/providers/app_providers.dart';
 import 'package:vision_player/features/library/data/media_share_service.dart';
@@ -96,6 +97,22 @@ class _TrimScreenState extends ConsumerState<TrimScreen> {
         throw StateError('The selected video could not be exported.');
       }
       final outputFile = File(outputPath!);
+      if (!await outputFile.exists()) {
+        throw StateError('The exported file could not be found.');
+      }
+      if (widget.arguments.asGif) {
+        await PhotoManager.editor.saveImageWithPath(
+          outputFile.path,
+          title: p.basename(outputFile.path),
+          relativePath: 'Pictures/VisionPlay',
+        );
+      } else {
+        await PhotoManager.editor.saveVideo(
+          outputFile,
+          title: p.basename(outputFile.path),
+          relativePath: 'Movies/VisionPlay',
+        );
+      }
       if (!widget.arguments.asGif) {
         final title = p.basenameWithoutExtension(outputPath!);
         final item = MediaItem(
@@ -122,8 +139,8 @@ class _TrimScreenState extends ConsumerState<TrimScreen> {
             SnackBar(
               content: Text(
                 widget.arguments.asGif
-                    ? 'GIF created and ready to share'
-                    : 'Video clip saved to your library and ready to share',
+                    ? 'GIF saved to your device and ready to share'
+                    : 'Video clip saved to your device and ready to share',
               ),
             ),
           );

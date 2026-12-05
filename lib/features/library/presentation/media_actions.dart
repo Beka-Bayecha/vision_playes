@@ -5,6 +5,7 @@ import 'package:vision_player/core/theme/app_theme.dart';
 import 'package:vision_player/core/providers/app_providers.dart';
 import 'package:vision_player/data/media_repository.dart';
 import 'package:vision_player/features/library/data/media_share_service.dart';
+import 'package:vision_player/features/library/data/media_rename_service.dart';
 import 'package:vision_player/features/library/domain/media_item.dart';
 import 'package:vision_player/features/library/presentation/media_artwork.dart';
 import 'package:vision_player/features/player/domain/player_route_args.dart';
@@ -145,7 +146,7 @@ Future<void> showMediaActions(
                   final title = await _requestRename(pageContext, media.title);
                   if (title == null || !pageContext.mounted) return;
                   try {
-                    await repository.renameMedia(media.id, title);
+                    await MediaRenameService().rename(repository, media, title);
                     if (pageContext.mounted) {
                       _invalidateMedia(ref);
                       _showMessage(pageContext, 'Video renamed');
@@ -258,37 +259,60 @@ Future<String?> _requestRename(
   BuildContext context,
   String currentTitle,
 ) async {
-  final controller = TextEditingController(text: currentTitle);
-  try {
-    return await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Rename video'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 160,
-          decoration: const InputDecoration(labelText: 'Video name'),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
+  final value = await showDialog<String>(
+    context: context,
+    builder: (_) => _RenameVideoDialog(currentTitle: currentTitle),
+  );
+  final title = value?.trim();
+  return title == null || title.isEmpty ? null : title;
+}
+
+class _RenameVideoDialog extends StatefulWidget {
+  const _RenameVideoDialog({required this.currentTitle});
+
+  final String currentTitle;
+
+  @override
+  State<_RenameVideoDialog> createState() => _RenameVideoDialogState();
+}
+
+class _RenameVideoDialogState extends State<_RenameVideoDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.currentTitle);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Rename video'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 160,
+        decoration: const InputDecoration(labelText: 'Video name'),
+        onSubmitted: (value) => Navigator.pop(context, value.trim()),
       ),
-    ).then((value) {
-      final title = value?.trim();
-      return title == null || title.isEmpty ? null : title;
-    });
-  } finally {
-    controller.dispose();
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Save'),
+        ),
+      ],
+    );
   }
 }
 

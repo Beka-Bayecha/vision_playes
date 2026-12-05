@@ -20,8 +20,11 @@ class PlaybackQueue {
   List<MediaItem> _items = [];
   final List<MediaItem> _pendingNext = [];
   String? _currentMediaId;
+  int _playbackSessionSequence = 0;
+  int? _activePlaybackSession;
 
   List<MediaItem> get items => List.unmodifiable(_items);
+  bool get hasActivePlayback => _activePlaybackSession != null;
 
   void setQueue(List<MediaItem> items, MediaItem current) {
     _items = [...items];
@@ -29,6 +32,7 @@ class PlaybackQueue {
       _items.insert(0, current);
     }
     if (_pendingNext.isNotEmpty) {
+      _pendingNext.removeWhere((item) => item.id == current.id);
       final pendingIds = _pendingNext.map((item) => item.id).toSet();
       _items.removeWhere((item) => pendingIds.contains(item.id));
       final currentIndex = _items.indexWhere((item) => item.id == current.id);
@@ -38,12 +42,25 @@ class PlaybackQueue {
     _currentMediaId = current.id;
   }
 
+  int beginPlaybackSession() {
+    final session = ++_playbackSessionSequence;
+    _activePlaybackSession = session;
+    return session;
+  }
+
+  void endPlaybackSession(int session) {
+    if (_activePlaybackSession != session) return;
+    _activePlaybackSession = null;
+    _currentMediaId = null;
+  }
+
   void addNext(MediaItem media) {
-    if (_currentMediaId == null) {
+    if (!hasActivePlayback || _currentMediaId == null) {
       _pendingNext.removeWhere((item) => item.id == media.id);
       _pendingNext.add(media);
       return;
     }
+    if (media.id == _currentMediaId) return;
     _items.removeWhere((item) => item.id == media.id);
     final currentIndex = _items.indexWhere(
       (item) => item.id == _currentMediaId,

@@ -189,12 +189,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         ? items.where((item) => item.isFavorite).toList()
                         : items;
                     final folderCounts = <String, int>{};
+                    final folderPreviews = <String, MediaItem>{};
                     for (final item in folderItems) {
                       folderCounts.update(
                         item.folder,
                         (count) => count + 1,
                         ifAbsent: () => 1,
                       );
+                      folderPreviews.putIfAbsent(item.folder, () => item);
                     }
                     final folders = folderCounts.keys.toList()
                       ..sort(
@@ -264,35 +266,50 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             ],
                           ),
                           const SizedBox(height: 10),
-                          SizedBox(
-                            height: 116,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              itemCount: folders.length + 1,
-                              separatorBuilder: (context, index) =>
-                                  const SizedBox(width: 10),
-                              itemBuilder: (context, index) {
-                                if (index == 0) {
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final columns = (constraints.maxWidth / 145)
+                                  .floor()
+                                  .clamp(2, 3)
+                                  .toInt();
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: columns,
+                                      crossAxisSpacing: 12,
+                                      mainAxisSpacing: 12,
+                                      childAspectRatio: 1.12,
+                                    ),
+                                itemCount: folders.length + 1,
+                                itemBuilder: (context, index) {
+                                  if (index == 0) {
+                                    return _FolderCard(
+                                      title: 'All videos',
+                                      videoCount: folderItems.length,
+                                      icon: Icons.video_library_rounded,
+                                      previewMedia: folderItems.first,
+                                      selected: _folder == null,
+                                      onTap: () =>
+                                          setState(() => _folder = null),
+                                    );
+                                  }
+                                  final folder = folders[index - 1];
                                   return _FolderCard(
-                                    title: 'All videos',
-                                    videoCount: folderItems.length,
-                                    icon: Icons.video_library_rounded,
-                                    selected: _folder == null,
-                                    onTap: () => setState(() => _folder = null),
+                                    title: folder.isEmpty ? 'Unsorted' : folder,
+                                    videoCount: folderCounts[folder]!,
+                                    icon: folder.isEmpty
+                                        ? Icons.folder_off_rounded
+                                        : Icons.folder_rounded,
+                                    previewMedia: folderPreviews[folder],
+                                    selected: _folder == folder,
+                                    onTap: () =>
+                                        setState(() => _folder = folder),
                                   );
-                                }
-                                final folder = folders[index - 1];
-                                return _FolderCard(
-                                  title: folder.isEmpty ? 'Unsorted' : folder,
-                                  videoCount: folderCounts[folder]!,
-                                  icon: folder.isEmpty
-                                      ? Icons.folder_off_rounded
-                                      : Icons.folder_rounded,
-                                  selected: _folder == folder,
-                                  onTap: () => setState(() => _folder = folder),
-                                );
-                              },
-                            ),
+                                },
+                              );
+                            },
                           ),
                         ],
                       ],
@@ -367,7 +384,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     crossAxisSpacing: 14,
                     mainAxisSpacing: 18,
                   ),
-                  itemBuilder: (context, index) => _LibraryVideoCard(
+                  itemBuilder: (_, index) => _LibraryVideoCard(
                     media: filtered[index],
                     onFavorite: () async {
                       final item = filtered[index];
@@ -390,11 +407,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-class _FolderCard extends StatelessWidget {
+class _FolderCard extends ConsumerWidget {
   const _FolderCard({
     required this.title,
     required this.videoCount,
     required this.icon,
+    required this.previewMedia,
     required this.selected,
     required this.onTap,
   });
@@ -402,83 +420,154 @@ class _FolderCard extends StatelessWidget {
   final String title;
   final int videoCount;
   final IconData icon;
+  final MediaItem? previewMedia;
   final bool selected;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
-    final borderRadius = BorderRadius.circular(18);
-    return SizedBox(
-      width: 164,
+    final preview = previewMedia;
+    final thumbnail = preview != null && preview.kind == MediaKind.device
+        ? ref.watch(mediaThumbnailProvider(preview.source))
+        : null;
+
+    return ClipPath(
+      clipper: const _FolderShapeClipper(),
       child: Material(
-        color: Colors.transparent,
-        borderRadius: borderRadius,
+        color: palette.surface,
         child: InkWell(
-          borderRadius: borderRadius,
           onTap: onTap,
-          child: Ink(
-            decoration: BoxDecoration(
-              color: selected
-                  ? AppColors.blue.withValues(alpha: 0.1)
-                  : palette.backgroundSecondary,
-              borderRadius: borderRadius,
-              border: Border.all(
-                color: selected ? AppColors.blue : palette.border,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (thumbnail case AsyncData(:final value?))
+                Image.memory(value, fit: BoxFit.cover)
+              else
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.blue.withValues(alpha: 0.65),
+                        palette.surface,
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Center(
+                    child: Icon(
+                      icon,
+                      size: 42,
+                      color: Colors.white.withValues(alpha: 0.7),
+                    ),
+                  ),
+                ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.transparent, Color(0xE6000000)],
+                    stops: [0.2, 1],
+                  ),
+                ),
               ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.blue.withValues(alpha: 0.16)
-                              : palette.surface,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          icon,
-                          size: 19,
-                          color: selected
-                              ? AppColors.blue
-                              : palette.textSecondary,
+              Positioned(
+                top: 20,
+                right: 9,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.58),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    child: Text(
+                      '$videoCount ${videoCount == 1 ? 'video' : 'videos'}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 12,
+                child: Row(
+                  children: [
+                    Icon(icon, size: 16, color: Colors.white),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const Spacer(),
-                      Text(
-                        '$videoCount',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    if (selected) ...[
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        size: 17,
+                        color: AppColors.cyan,
                       ),
                     ],
-                  ),
-                  const Spacer(),
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    videoCount == 1 ? 'video' : 'videos',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+class _FolderShapeClipper extends CustomClipper<Path> {
+  const _FolderShapeClipper();
+
+  @override
+  Path getClip(Size size) {
+    const radius = 18.0;
+    final tabWidth = size.width * 0.34;
+    final tabHeight = size.height * 0.12;
+    return Path()
+      ..moveTo(0, tabHeight + radius)
+      ..lineTo(0, radius)
+      ..quadraticBezierTo(0, 0, radius, 0)
+      ..lineTo(tabWidth, 0)
+      ..quadraticBezierTo(tabWidth + 8, 0, tabWidth + 12, 8)
+      ..lineTo(tabWidth + 20, tabHeight)
+      ..lineTo(size.width - radius, tabHeight)
+      ..quadraticBezierTo(size.width, tabHeight, size.width, tabHeight + radius)
+      ..lineTo(size.width, size.height - radius)
+      ..quadraticBezierTo(
+        size.width,
+        size.height,
+        size.width - radius,
+        size.height,
+      )
+      ..lineTo(radius, size.height)
+      ..quadraticBezierTo(0, size.height, 0, size.height - radius)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant _FolderShapeClipper oldClipper) => false;
 }
 
 class _LibraryVideoCard extends StatelessWidget {

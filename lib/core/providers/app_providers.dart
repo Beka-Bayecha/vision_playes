@@ -147,6 +147,38 @@ class BackgroundAudioEnabled extends Notifier<bool> {
   }
 }
 
+final autoPlayNextProvider = NotifierProvider<AutoPlayNext, bool>(
+  AutoPlayNext.new,
+);
+
+class AutoPlayNext extends Notifier<bool> {
+  static const _key = 'auto_play_next';
+
+  @override
+  bool build() => ref.watch(sharedPreferencesProvider).getBool(_key) ?? true;
+
+  Future<void> update(bool value) async {
+    await ref.read(sharedPreferencesProvider).setBool(_key, value);
+    state = value;
+  }
+}
+
+final keepScreenAwakeProvider = NotifierProvider<KeepScreenAwake, bool>(
+  KeepScreenAwake.new,
+);
+
+class KeepScreenAwake extends Notifier<bool> {
+  static const _key = 'keep_screen_awake';
+
+  @override
+  bool build() => ref.watch(sharedPreferencesProvider).getBool(_key) ?? true;
+
+  Future<void> update(bool value) async {
+    await ref.read(sharedPreferencesProvider).setBool(_key, value);
+    state = value;
+  }
+}
+
 final seekIntervalProvider = NotifierProvider<SeekInterval, int>(
   SeekInterval.new,
 );

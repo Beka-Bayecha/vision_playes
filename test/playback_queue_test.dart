@@ -23,11 +23,33 @@ void main() {
     final existingNext = _item('existing-next');
     final insertedNext = _item('inserted-next');
     queue.setQueue([current, existingNext], current);
+    final session = queue.beginPlaybackSession();
 
     queue.addNext(insertedNext);
 
     expect(queue.nextAfterCurrent()?.id, insertedNext.id);
+    queue.endPlaybackSession(session);
   });
+
+  test(
+    'play-next survives leaving the player and outranks normal queue order',
+    () {
+      final previousCurrent = _item('previous-current');
+      final previousNext = _item('previous-next');
+      queue.setQueue([previousCurrent, previousNext], previousCurrent);
+      final previousSession = queue.beginPlaybackSession();
+      queue.endPlaybackSession(previousSession);
+
+      final markedNext = _item('marked-next');
+      queue.addNext(markedNext);
+
+      final current = _item('new-current');
+      final normalNext = _item('normal-next');
+      queue.setQueue([current, normalNext, markedNext], current);
+
+      expect(queue.nextAfterCurrent()?.id, markedNext.id);
+    },
+  );
 
   test('previous returns the item before the current video', () {
     final previous = _item('previous');

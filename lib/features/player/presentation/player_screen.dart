@@ -80,6 +80,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   String? _loadError;
   late Future<void> _queueReady;
   late bool _startInAudioOnly;
+  int? _queueSession;
 
   @override
   void initState() {
@@ -90,9 +91,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _queueReady = _loadPlaybackQueue();
     } else {
       PlaybackQueue.instance.setQueue(widget.queue!, widget.media);
+      _queueSession = PlaybackQueue.instance.beginPlaybackSession();
       _queueReady = Future<void>.value();
     }
-    unawaited(WakelockPlus.enable());
+    if (ref.read(keepScreenAwakeProvider)) {
+      unawaited(WakelockPlus.enable());
+    }
     final backgroundPlayer = BackgroundAudioPlayback.instance.player;
     if (backgroundPlayer.playing) {
       unawaited(BackgroundAudioPlayback.instance.stop());
@@ -175,7 +179,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final items = widget.media.kind == MediaKind.stream
         ? await repository.getStreams()
         : await repository.getLibrary();
+    if (!mounted) return;
     PlaybackQueue.instance.setQueue(items, widget.media);
+    _queueSession = PlaybackQueue.instance.beginPlaybackSession();
+    if (ref.read(keepScreenAwakeProvider)) {
+      unawaited(WakelockPlus.enable());
+    }
   }
 
   Future<void> _playNextVideo({bool automatic = false}) async {
@@ -257,7 +266,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     if (_completionHandled) return;
     _completionHandled = true;
     _showControls();
-    unawaited(_playNextVideo(automatic: true));
+    if (ref.read(autoPlayNextProvider)) {
+      unawaited(_playNextVideo(automatic: true));
+    }
   }
 
   void _onAudioPositionChanged(Duration position) {
@@ -468,7 +479,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           _audioPlayer = null;
         });
       }
-      unawaited(WakelockPlus.enable());
+      if (ref.read(keepScreenAwakeProvider)) {
+        unawaited(WakelockPlus.enable());
+      }
       await _initializePlayer(startPosition: position);
       return;
     }
@@ -1310,7 +1323,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       unawaited(BackgroundAudioPlayback.instance.stop());
     }
     unawaited(_controller?.dispose());
-    unawaited(WakelockPlus.disable());
+    final queue = PlaybackQueue.instance;
+    final session = _queueSession;
+    if (session != null) queue.endPlaybackSession(session);
+    if (!ref.read(keepScreenAwakeProvider) || !queue.hasActivePlayback) {
+      unawaited(WakelockPlus.disable());
+    }
     unawaited(ScreenBrightness().resetApplicationScreenBrightness());
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     unawaited(
@@ -1327,6 +1345,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Widget build(BuildContext context) {
     final controller = _controller;
     final gesturesEnabled = ref.watch(gesturesEnabledProvider);
+    ref.listen(keepScreenAwakeProvider, (previous, enabled) {
+      unawaited(
+        enabled && !_audioOnlyMode
+            ? WakelockPlus.enable()
+            : WakelockPlus.disable(),
+      );
+    });
     final playerBackground = ref.watch(playerBackgroundImageProvider);
     final isReady =
         _audioOnlyMode ||

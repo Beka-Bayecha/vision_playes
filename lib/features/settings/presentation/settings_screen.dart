@@ -121,6 +121,8 @@ class SettingsScreen extends ConsumerWidget {
     final lightTheme = ref.watch(themeModeProvider);
     final gesturesEnabled = ref.watch(gesturesEnabledProvider);
     final backgroundAudioEnabled = ref.watch(backgroundAudioEnabledProvider);
+    final autoPlayNext = ref.watch(autoPlayNextProvider);
+    final keepScreenAwake = ref.watch(keepScreenAwakeProvider);
     final appBackground = ref.watch(playerBackgroundImageProvider);
     final seekInterval = ref.watch(seekIntervalProvider);
     final speed = ref.watch(defaultSpeedProvider);
@@ -267,6 +269,26 @@ class SettingsScreen extends ConsumerWidget {
                     }
                   },
                 ),
+              ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.queue_play_next_rounded),
+                title: const Text('Auto-play next video'),
+                subtitle: const Text(
+                  'Automatically play the next queued video when playback ends',
+                ),
+                value: autoPlayNext,
+                onChanged: (value) =>
+                    ref.read(autoPlayNextProvider.notifier).update(value),
+              ),
+              SwitchListTile.adaptive(
+                secondary: const Icon(Icons.screen_lock_portrait_rounded),
+                title: const Text('Keep screen on'),
+                subtitle: const Text(
+                  'Prevent the screen from sleeping during video playback',
+                ),
+                value: keepScreenAwake,
+                onChanged: (value) =>
+                    ref.read(keepScreenAwakeProvider.notifier).update(value),
               ),
               SwitchListTile.adaptive(
                 secondary: const Icon(Icons.gesture_rounded),

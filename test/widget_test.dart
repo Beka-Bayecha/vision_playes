@@ -77,6 +77,89 @@ void main() {
     expect(find.text('Find my videos'), findsOneWidget);
   });
 
+  testWidgets('library folders show video counts and filter their videos', (
+    tester,
+  ) async {
+    repository.media['camera-1'] = MediaItem(
+      id: 'camera-1',
+      title: 'Camera clip one.mp4',
+      source: 'camera-1',
+      kind: MediaKind.file,
+      folder: 'Camera',
+    );
+    repository.media['camera-2'] = MediaItem(
+      id: 'camera-2',
+      title: 'Camera clip two.mp4',
+      source: 'camera-2',
+      kind: MediaKind.file,
+      folder: 'Camera',
+    );
+    repository.media['downloads-1'] = MediaItem(
+      id: 'downloads-1',
+      title: 'Downloaded clip.mp4',
+      source: 'downloads-1',
+      kind: MediaKind.file,
+      folder: 'Downloads',
+    );
+
+    await pumpApp(tester);
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FOLDERS'), findsOneWidget);
+    expect(find.text('2 videos'), findsOneWidget);
+    final cameraFolder = find.text('Camera').first;
+    await tester.ensureVisible(cameraFolder);
+    await tester.pumpAndSettle();
+    await tester.tap(cameraFolder);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Camera clip one.mp4'), findsOneWidget);
+    expect(find.text('Camera clip two.mp4'), findsOneWidget);
+    expect(find.text('Downloaded clip.mp4'), findsNothing);
+  });
+
+  testWidgets('library rename action updates a device video title', (
+    tester,
+  ) async {
+    repository.media['device-rename'] = MediaItem(
+      id: 'device-rename',
+      title: 'Original device video.mp4',
+      source: 'device-rename-asset',
+      kind: MediaKind.device,
+      folder: 'Camera',
+    );
+
+    await pumpApp(tester);
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -900));
+    await tester.pumpAndSettle();
+    final moreActions = find.byTooltip('More actions');
+    await tester.ensureVisible(moreActions);
+    await tester.tap(moreActions);
+    await tester.pumpAndSettle();
+    final renameAction = find.text('Rename');
+    await tester.ensureVisible(renameAction);
+    await tester.tap(renameAction);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'Renamed device video');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (repository.media['device-rename']?.title !=
+              'Renamed device video' &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pump();
+
+    expect(repository.media['device-rename']?.title, 'Renamed device video');
+    expect(find.text('Video renamed'), findsOneWidget);
+  });
+
   testWidgets('can create a playlist from the playlists tab', (tester) async {
     await pumpApp(tester);
 
@@ -103,6 +186,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Default playback speed'), findsOneWidget);
+    await tester.ensureVisible(find.text('Auto-play next video'));
+    await tester.pumpAndSettle();
+    expect(find.text('Auto-play next video'), findsOneWidget);
+    expect(find.text('Keep screen on'), findsOneWidget);
     expect(repository.media, isEmpty);
   });
 
@@ -132,10 +219,16 @@ void main() {
 
     await container.read(seekIntervalProvider.notifier).update(15);
     await container.read(backgroundAudioEnabledProvider.notifier).update(false);
+    await container.read(autoPlayNextProvider.notifier).update(false);
+    await container.read(keepScreenAwakeProvider.notifier).update(false);
 
     expect(container.read(seekIntervalProvider), 15);
     expect(preferences.getInt('player_seek_interval_seconds'), 15);
     expect(container.read(backgroundAudioEnabledProvider), isFalse);
     expect(preferences.getBool('background_audio_enabled'), isFalse);
+    expect(container.read(autoPlayNextProvider), isFalse);
+    expect(preferences.getBool('auto_play_next'), isFalse);
+    expect(container.read(keepScreenAwakeProvider), isFalse);
+    expect(preferences.getBool('keep_screen_awake'), isFalse);
   });
 }
