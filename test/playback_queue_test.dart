@@ -28,4 +28,14 @@ void main() {
 
     expect(queue.nextAfterCurrent()?.id, insertedNext.id);
   });
+
+  test('previous returns the item before the current video', () {
+    final previous = _item('previous');
+    final current = _item('current');
+    final next = _item('next');
+    queue.setQueue([previous, current, next], current);
+
+    expect(queue.previousBeforeCurrent()?.id, previous.id);
+    expect(queue.nextAfterCurrent()?.id, current.id);
+  });
 }

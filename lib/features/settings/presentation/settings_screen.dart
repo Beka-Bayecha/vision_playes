@@ -121,7 +121,7 @@ class SettingsScreen extends ConsumerWidget {
     final lightTheme = ref.watch(themeModeProvider);
     final gesturesEnabled = ref.watch(gesturesEnabledProvider);
     final backgroundAudioEnabled = ref.watch(backgroundAudioEnabledProvider);
-    final playerBackground = ref.watch(playerBackgroundImageProvider);
+    final appBackground = ref.watch(playerBackgroundImageProvider);
     final seekInterval = ref.watch(seekIntervalProvider);
     final speed = ref.watch(defaultSpeedProvider);
     final language = ref.watch(appLanguageProvider);
@@ -165,18 +165,18 @@ class SettingsScreen extends ConsumerWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.wallpaper_rounded),
-                title: Text(text(AppText.playerBackground)),
+                title: Text(text(AppText.appBackground)),
                 subtitle: Text(
-                  playerBackground == null
-                      ? text(AppText.chooseBackgroundImage)
-                      : p.basename(playerBackground),
+                  appBackground == null
+                      ? text(AppText.chooseAppBackground)
+                      : p.basename(appBackground),
                 ),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (playerBackground != null)
+                    if (appBackground != null)
                       IconButton(
-                        tooltip: 'Reset player background',
+                        tooltip: 'Reset app background',
                         onPressed: () => _clearPlayerBackground(context, ref),
                         icon: const Icon(Icons.close_rounded),
                       ),

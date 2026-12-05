@@ -64,4 +64,14 @@ class PlaybackQueue {
     _currentMediaId = next.id;
     return next;
   }
+
+  MediaItem? previousBeforeCurrent() {
+    final currentIndex = _items.indexWhere(
+      (item) => item.id == _currentMediaId,
+    );
+    if (currentIndex <= 0) return null;
+    final previous = _items[currentIndex - 1];
+    _currentMediaId = previous.id;
+    return previous;
+  }
 }

@@ -10,8 +10,7 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:photo_manager/photo_manager.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 import 'package:video_player/video_player.dart';
 import 'package:vision_player/core/providers/app_providers.dart';
@@ -189,6 +188,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       '/player',
       extra: PlayerRouteArguments(
         media: next,
+        queue: PlaybackQueue.instance.items,
+        startInAudioOnly: _audioOnlyMode,
+      ),
+    );
+  }
+
+  Future<void> _playPreviousVideo() async {
+    if (_currentPosition > const Duration(seconds: 3)) {
+      await _seekTo(Duration.zero);
+      return;
+    }
+    await _queueReady;
+    final previous = PlaybackQueue.instance.previousBeforeCurrent();
+    if (previous == null) {
+      await _seekTo(Duration.zero);
+      return;
+    }
+    await _saveProgress();
+    if (!mounted) return;
+    context.pushReplacement(
+      '/player',
+      extra: PlayerRouteArguments(
+        media: previous,
         queue: PlaybackQueue.instance.items,
         startInAudioOnly: _audioOnlyMode,
       ),
@@ -816,6 +838,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Future<void> _captureScreenshot() async {
     try {
+      final shouldSave =
+          await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Save screenshot?'),
+              content: const Text(
+                'This video frame will be saved to your device gallery.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          ) ??
+          false;
+      if (!shouldSave || !mounted) return;
+
       final renderObject = _captureBoundaryKey.currentContext
           ?.findRenderObject();
       if (renderObject is! RenderRepaintBoundary) {
@@ -827,22 +872,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         if (bytes == null) {
           throw StateError('The video frame could not be encoded.');
         }
-        final directory = await getApplicationDocumentsDirectory();
-        final screenshots = Directory(p.join(directory.path, 'Screenshots'));
-        await screenshots.create(recursive: true);
-        final file = File(
-          p.join(
-            screenshots.path,
-            'visionplay_${DateTime.now().millisecondsSinceEpoch}.png',
+        final permission = await PhotoManager.requestPermissionExtend(
+          requestOption: const PermissionRequestOption(
+            androidPermission: AndroidPermission(
+              type: RequestType.image,
+              mediaLocation: false,
+            ),
           ),
         );
-        await file.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
-        await MediaShareService().shareFile(file, 'VisionPlay screenshot');
+        if (!permission.hasAccess) {
+          throw StateError('Photo access is required to save screenshots.');
+        }
+        await PhotoManager.editor.saveImage(
+          bytes.buffer.asUint8List(),
+          filename: 'visionplay_${DateTime.now().millisecondsSinceEpoch}.png',
+          title: 'VisionPlay screenshot',
+          relativePath: 'Pictures/VisionPlay',
+        );
       } finally {
         image.dispose();
       }
+      if (mounted) _showToast('Screenshot saved to your gallery.');
     } catch (error) {
-      _showToast('Could not capture video frame: $error');
+      if (mounted) _showToast('Could not capture video frame: $error');
     }
   }
 
@@ -1156,11 +1208,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     ? () {
                         final width = MediaQuery.sizeOf(context).width;
                         unawaited(
-                          _seekBy(
-                            (_tapX ?? width / 2) < width / 2
-                                ? -ref.read(seekIntervalProvider)
-                                : ref.read(seekIntervalProvider),
-                          ),
+                          _seekBy((_tapX ?? width / 2) < width / 2 ? -30 : 30),
                         );
                       }
                     : null,
@@ -1244,7 +1292,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 playing: _isPlaying,
                 position: _currentPosition,
                 duration: _currentDuration,
-                seekInterval: ref.watch(seekIntervalProvider),
                 onBack: () => context.pop(),
                 onPlayPause: _togglePlay,
                 onSeek: _seekBy,
@@ -1255,6 +1302,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 onSubtitles: _showSubtitleOptions,
                 onPictureInPicture: _enterPictureInPicture,
                 onShare: _shareCurrentVideo,
+                onPreviousVideo: _playPreviousVideo,
                 onNextVideo: _playNextVideo,
                 onToggleAudioOnly: _toggleAudioOnly,
                 onLock: () => setState(() {
@@ -1468,7 +1516,6 @@ class _PlayerControls extends StatelessWidget {
     required this.playing,
     required this.position,
     required this.duration,
-    required this.seekInterval,
     required this.onBack,
     required this.onPlayPause,
     required this.onSeek,
@@ -1479,6 +1526,7 @@ class _PlayerControls extends StatelessWidget {
     required this.onSubtitles,
     required this.onPictureInPicture,
     required this.onShare,
+    required this.onPreviousVideo,
     required this.onNextVideo,
     required this.onToggleAudioOnly,
     required this.onLock,
@@ -1490,7 +1538,6 @@ class _PlayerControls extends StatelessWidget {
   final bool playing;
   final Duration position;
   final Duration duration;
-  final int seekInterval;
   final VoidCallback onBack;
   final VoidCallback onPlayPause;
   final ValueChanged<int> onSeek;
@@ -1501,6 +1548,7 @@ class _PlayerControls extends StatelessWidget {
   final VoidCallback onSubtitles;
   final VoidCallback onPictureInPicture;
   final VoidCallback onShare;
+  final VoidCallback onPreviousVideo;
   final VoidCallback onNextVideo;
   final VoidCallback onToggleAudioOnly;
   final VoidCallback onLock;
@@ -1687,77 +1735,75 @@ class _PlayerControls extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.1),
                   ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    IconButton(
-                      tooltip: 'Lock controls',
-                      onPressed: onLock,
-                      color: Colors.white,
-                      icon: const Icon(Icons.lock_open_rounded),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _PlayerToolButton(
+                          tooltip: 'Previous video',
+                          icon: Icons.keyboard_double_arrow_left_rounded,
+                          onPressed: onPreviousVideo,
+                        ),
+                        _PlayerToolButton(
+                          tooltip: 'Back 10 seconds',
+                          icon: Icons.chevron_left_rounded,
+                          onPressed: () => onSeek(-10),
+                        ),
+                        _PlayerToolButton(
+                          tooltip: 'Forward 10 seconds',
+                          icon: Icons.chevron_right_rounded,
+                          onPressed: () => onSeek(10),
+                        ),
+                        _PlayerToolButton(
+                          tooltip: 'Next video',
+                          icon: Icons.keyboard_double_arrow_right_rounded,
+                          onPressed: onNextVideo,
+                        ),
+                      ],
                     ),
-                    _SeekButton(
-                      seconds: -seekInterval,
-                      onPressed: () => onSeek(-seekInterval),
-                    ),
-                    IconButton(
-                      tooltip: playing ? 'Pause' : 'Play',
-                      onPressed: onPlayPause,
-                      style: IconButton.styleFrom(
-                        backgroundColor: AppColors.blue,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(54, 54),
-                      ),
-                      icon: Icon(
-                        playing
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        size: 34,
-                      ),
-                    ),
-                    _SeekButton(
-                      seconds: seekInterval,
-                      onPressed: () => onSeek(seekInterval),
-                    ),
-                    IconButton(
-                      tooltip: fullscreen ? 'Exit fullscreen' : 'Fullscreen',
-                      onPressed: onFullscreen,
-                      color: Colors.white,
-                      icon: Icon(
-                        fullscreen
-                            ? Icons.fullscreen_exit_rounded
-                            : Icons.fullscreen_rounded,
-                      ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        IconButton(
+                          tooltip: 'Lock controls',
+                          onPressed: onLock,
+                          color: Colors.white,
+                          icon: const Icon(Icons.lock_open_rounded),
+                        ),
+                        IconButton(
+                          tooltip: playing ? 'Pause' : 'Play',
+                          onPressed: onPlayPause,
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.blue,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(54, 54),
+                          ),
+                          icon: Icon(
+                            playing
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                            size: 34,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: fullscreen
+                              ? 'Exit fullscreen'
+                              : 'Fullscreen',
+                          onPressed: onFullscreen,
+                          color: Colors.white,
+                          icon: Icon(
+                            fullscreen
+                                ? Icons.fullscreen_exit_rounded
+                                : Icons.fullscreen_rounded,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => onSeek(30),
-                    icon: const Icon(Icons.forward_30_rounded, size: 19),
-                    label: const Text('Skip 30 sec'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white38),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  FilledButton.tonalIcon(
-                    onPressed: onNextVideo,
-                    icon: const Icon(Icons.skip_next_rounded, size: 20),
-                    label: const Text('Next video'),
-                    style: FilledButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      backgroundColor: Colors.white.withValues(alpha: 0.18),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
@@ -1788,37 +1834,6 @@ class _PlayerToolButton extends StatelessWidget {
     visualDensity: VisualDensity.compact,
     icon: Icon(icon, size: 21),
   );
-}
-
-class _SeekButton extends StatelessWidget {
-  const _SeekButton({required this.seconds, required this.onPressed});
-
-  final int seconds;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: seconds < 0
-          ? 'Back ${seconds.abs()} seconds'
-          : 'Forward $seconds seconds',
-      onPressed: onPressed,
-      icon: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            seconds < 0 ? Icons.replay_10_rounded : Icons.forward_10_rounded,
-            color: Colors.white,
-            size: 32,
-          ),
-          Text(
-            seconds < 0 ? '${seconds}s' : '+${seconds}s',
-            style: const TextStyle(color: Colors.white70, fontSize: 10),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _GestureIndicator extends StatelessWidget {

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     as flutter_localizations;
@@ -32,6 +35,9 @@ class VisionPlayApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
     final language = ref.watch(appLanguageProvider);
+    final backgroundPath = ref.watch(playerBackgroundImageProvider);
+    final lightTheme = ref.watch(themeModeProvider);
+    final palette = lightTheme ? AppPalette.light : AppPalette.dark;
 
     return MaterialApp.router(
       title: 'VisionPlay',
@@ -45,11 +51,30 @@ class VisionPlayApp extends ConsumerWidget {
         GlobalMaterialLocalizations.delegate,
         flutter_localizations.GlobalWidgetsLocalizations.delegate,
       ],
+      builder: (context, child) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: palette.background),
+            if (backgroundPath != null && !kIsWeb)
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0.24,
+                  child: Image.file(
+                    File(backgroundPath),
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        ColoredBox(color: palette.background),
+                  ),
+                ),
+              ),
+            child ?? const SizedBox.shrink(),
+          ],
+        );
+      },
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ref.watch(themeModeProvider)
-          ? ThemeMode.light
-          : ThemeMode.dark,
+      themeMode: lightTheme ? ThemeMode.light : ThemeMode.dark,
       routerConfig: router,
     );
   }

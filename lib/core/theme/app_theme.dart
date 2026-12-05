@@ -91,7 +91,7 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      scaffoldBackgroundColor: palette.background,
+      scaffoldBackgroundColor: Colors.transparent,
       colorScheme:
           ColorScheme.fromSeed(
             seedColor: AppColors.blue,
