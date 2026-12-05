@@ -2,6 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:vision_player/features/player/domain/player_seek.dart';
 
 void main() {
+  test('double taps seek on edges and toggle playback in the center', () {
+    expect(
+      doubleTapActionForPosition(tapX: 50, screenWidth: 300),
+      PlayerDoubleTapAction.seekBackward,
+    );
+    expect(
+      doubleTapActionForPosition(tapX: 150, screenWidth: 300),
+      PlayerDoubleTapAction.playPause,
+    );
+    expect(
+      doubleTapActionForPosition(tapX: 250, screenWidth: 300),
+      PlayerDoubleTapAction.seekForward,
+    );
+  });
+
   test('right and left horizontal drags seek forward and backward', () {
     final forward = horizontalSeekTarget(
       origin: const Duration(seconds: 30),

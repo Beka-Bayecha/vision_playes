@@ -50,6 +50,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   StreamSubscription<PlayerState>? _audioStateSubscription;
   StreamSubscription<PlayerException>? _audioErrorSubscription;
   Timer? _hideControlsTimer;
+  Timer? _playButtonTapTimer;
   bool _controlsVisible = true;
   bool _locked = false;
   bool _fullscreen = false;
@@ -315,6 +316,20 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
+  void _handlePlayButtonTap() {
+    final pendingTap = _playButtonTapTimer;
+    if (pendingTap != null && pendingTap.isActive) {
+      pendingTap.cancel();
+      _playButtonTapTimer = null;
+      unawaited(_togglePlay());
+      return;
+    }
+    _playButtonTapTimer = Timer(const Duration(milliseconds: 280), () {
+      _playButtonTapTimer = null;
+      if (mounted) unawaited(_togglePlay());
+    });
+  }
+
   Future<void> _seekBy(int seconds) async {
     await _seekTo(_currentPosition + Duration(seconds: seconds));
   }
@@ -356,10 +371,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _beginHorizontalSeek(DragStartDetails details) {
     if (!ref.read(gesturesEnabledProvider) || _locked) return;
+    _hideControlsTimer?.cancel();
     _horizontalDragDistance = 0;
     _seekOrigin = _currentPosition;
     _seekPreview = _seekOrigin;
-    setState(() => _seeking = true);
+    setState(() {
+      _seeking = true;
+      _controlsVisible = true;
+    });
   }
 
   void _updateHorizontalSeek(DragUpdateDetails details) {
@@ -385,7 +404,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _cancelHorizontalSeek() {
-    if (_seeking && mounted) setState(() => _seeking = false);
+    if (_seeking && mounted) {
+      setState(() => _seeking = false);
+      _scheduleControlsHide();
+    }
   }
 
   Future<Uri> _audioSourceUri() async {
@@ -679,122 +701,169 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      backgroundColor: context.palette.backgroundSecondary,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 20),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ListTile(
-                leading: const Icon(Icons.screenshot_monitor_rounded),
-                title: const Text('Capture frame'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 4, 14),
+                child: Row(
+                  children: [
+                    const _PlayerOptionIcon(icon: Icons.tune_rounded),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Player options',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'Playback, display and video tools',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: context.palette.textSecondary,
+                                  fontSize: 12,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close options',
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+              const _PlayerOptionSection('CAPTURE & EDIT'),
+              _PlayerOptionTile(
+                icon: Icons.camera_alt_rounded,
+                title: 'Capture frame',
                 onTap: () {
                   Navigator.pop(context);
                   unawaited(_captureScreenshot());
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.closed_caption_rounded),
-                title: const Text('Subtitles'),
+              _PlayerOptionTile(
+                icon: Icons.closed_caption_rounded,
+                title: 'Subtitles',
                 onTap: () {
                   Navigator.pop(context);
                   _showSubtitleOptions();
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.content_cut_rounded),
-                title: const Text('Trim video'),
-                enabled: widget.media.kind != MediaKind.stream,
+              _PlayerOptionTile(
+                icon: Icons.content_cut_rounded,
+                title: 'Trim video',
                 subtitle: widget.media.kind == MediaKind.stream
-                    ? const Text('Available for local videos')
+                    ? 'Available for local videos'
                     : null,
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(_openTrimmer(asGif: false));
-                },
+                onTap: widget.media.kind == MediaKind.stream
+                    ? null
+                    : () {
+                        Navigator.pop(context);
+                        unawaited(_openTrimmer(asGif: false));
+                      },
               ),
-              ListTile(
-                leading: const Icon(Icons.gif_box_rounded),
-                title: const Text('Create GIF'),
-                enabled: widget.media.kind != MediaKind.stream,
+              _PlayerOptionTile(
+                icon: Icons.gif_box_rounded,
+                title: 'Create GIF',
                 subtitle: widget.media.kind == MediaKind.stream
-                    ? const Text('Available for local videos')
-                    : const Text('Select up to 8 seconds'),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(_openTrimmer(asGif: true));
-                },
+                    ? 'Available for local videos'
+                    : 'Select up to 8 seconds',
+                onTap: widget.media.kind == MediaKind.stream
+                    ? null
+                    : () {
+                        Navigator.pop(context);
+                        unawaited(_openTrimmer(asGif: true));
+                      },
               ),
-              ListTile(
-                leading: const Icon(Icons.picture_in_picture_alt_rounded),
-                title: const Text('Minimize to picture-in-picture'),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(_enterPictureInPicture());
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.ios_share_rounded),
-                title: const Text('Share video'),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(_shareCurrentVideo());
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.screen_rotation_rounded),
-                title: const Text('Rotate / fullscreen'),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(_toggleFullscreen());
-                },
-              ),
-              ListTile(
-                leading: Icon(
-                  _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                ),
-                title: Text(_muted ? 'Unmute' : 'Mute'),
-                onTap: () {
-                  Navigator.pop(context);
-                  unawaited(_toggleMute());
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.slow_motion_video_rounded),
-                title: const Text('Playback speed'),
-                subtitle: Text(
-                  '${(_audioOnlyMode ? (_audioPlayer?.speed ?? 1) : (controller?.value.playbackSpeed ?? 1)).toStringAsFixed(2)}×',
-                ),
+              const _PlayerOptionSection('PLAYBACK & DISPLAY'),
+              _PlayerOptionTile(
+                icon: Icons.speed_rounded,
+                title: 'Playback speed',
+                subtitle:
+                    '${(_audioOnlyMode ? (_audioPlayer?.speed ?? 1) : (controller?.value.playbackSpeed ?? 1)).toStringAsFixed(2)}×',
                 onTap: () {
                   Navigator.pop(context);
                   unawaited(_showSpeedOptions());
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.audiotrack_rounded),
-                title: const Text('Audio track'),
-                enabled: audioAvailable,
-                subtitle: audioAvailable ? null : const Text('Not supported'),
+              _PlayerOptionTile(
+                icon: _muted
+                    ? Icons.volume_off_rounded
+                    : Icons.volume_up_rounded,
+                title: _muted ? 'Unmute' : 'Mute',
                 onTap: () {
                   Navigator.pop(context);
-                  _showAudioTracks();
+                  unawaited(_toggleMute());
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.high_quality_outlined),
-                title: const Text('Stream quality'),
-                enabled: qualityAvailable,
-                subtitle: qualityAvailable ? null : const Text('Not available'),
+              _PlayerOptionTile(
+                icon: Icons.audiotrack_rounded,
+                title: 'Audio track',
+                subtitle: audioAvailable ? null : 'Not supported',
+                onTap: audioAvailable
+                    ? () {
+                        Navigator.pop(context);
+                        _showAudioTracks();
+                      }
+                    : null,
+              ),
+              _PlayerOptionTile(
+                icon: Icons.high_quality_rounded,
+                title: 'Stream quality',
+                subtitle: qualityAvailable ? null : 'Not available',
+                onTap: qualityAvailable
+                    ? () {
+                        Navigator.pop(context);
+                        _showVideoTracks();
+                      }
+                    : null,
+              ),
+              _PlayerOptionTile(
+                icon: Icons.aspect_ratio_rounded,
+                title: 'Aspect ratio',
                 onTap: () {
                   Navigator.pop(context);
-                  _showVideoTracks();
+                  unawaited(_showAspectOptions());
                 },
               ),
-              ListTile(
-                leading: const Icon(Icons.crop_free_rounded),
-                title: const Text('Aspect ratio'),
+              _PlayerOptionTile(
+                icon: Icons.screen_rotation_alt_rounded,
+                title: 'Rotate / fullscreen',
                 onTap: () {
                   Navigator.pop(context);
-                  _showAspectOptions();
+                  unawaited(_toggleFullscreen());
+                },
+              ),
+              _PlayerOptionTile(
+                icon: Icons.picture_in_picture_alt_rounded,
+                title: 'Minimize to picture-in-picture',
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(_enterPictureInPicture());
+                },
+              ),
+              _PlayerOptionTile(
+                icon: Icons.share_rounded,
+                title: 'Share video',
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(_shareCurrentVideo());
                 },
               ),
             ],
@@ -818,7 +887,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           children: [
             for (final speed in speeds)
               ListTile(
-                leading: const Icon(Icons.slow_motion_video_rounded),
+                leading: const Icon(Icons.speed_rounded),
                 title: Text(
                   speed == 1 ? '1× Normal' : '${speed.toStringAsFixed(2)}×',
                 ),
@@ -838,63 +907,137 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Future<void> _captureScreenshot() async {
     try {
-      final shouldSave =
-          await showDialog<bool>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('Save screenshot?'),
-              content: const Text(
-                'This video frame will be saved to your device gallery.',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Save'),
-                ),
-              ],
-            ),
-          ) ??
-          false;
-      if (!shouldSave || !mounted) return;
-
       final renderObject = _captureBoundaryKey.currentContext
           ?.findRenderObject();
       if (renderObject is! RenderRepaintBoundary) {
         throw StateError('The video frame is not ready to capture.');
       }
       final image = await renderObject.toImage(pixelRatio: 1.5);
+      Uint8List? pngBytes;
       try {
         final bytes = await image.toByteData(format: ImageByteFormat.png);
-        if (bytes == null) {
-          throw StateError('The video frame could not be encoded.');
-        }
-        final permission = await PhotoManager.requestPermissionExtend(
-          requestOption: const PermissionRequestOption(
-            androidPermission: AndroidPermission(
-              type: RequestType.image,
-              mediaLocation: false,
-            ),
-          ),
-        );
-        if (!permission.hasAccess) {
-          throw StateError('Photo access is required to save screenshots.');
-        }
-        await PhotoManager.editor.saveImage(
-          bytes.buffer.asUint8List(),
-          filename: 'visionplay_${DateTime.now().millisecondsSinceEpoch}.png',
-          title: 'VisionPlay screenshot',
-          relativePath: 'Pictures/VisionPlay',
+        pngBytes = bytes?.buffer.asUint8List(
+          bytes.offsetInBytes,
+          bytes.lengthInBytes,
         );
       } finally {
         image.dispose();
       }
-      if (mounted) _showToast('Screenshot saved to your gallery.');
+      if (pngBytes == null) {
+        throw StateError('The video frame could not be encoded.');
+      }
+      if (!mounted) return;
+
+      final shouldSave =
+          await showDialog<bool>(
+            context: context,
+            builder: (context) => Dialog(
+              backgroundColor: context.palette.backgroundSecondary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.camera_alt_rounded, size: 23),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Screenshot preview',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close preview',
+                          onPressed: () => Navigator.pop(context, false),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        width: double.infinity,
+                        height: 220,
+                        color: Colors.black,
+                        child: Image.memory(
+                          pngBytes!,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Center(
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  color: Colors.white70,
+                                  size: 36,
+                                ),
+                              ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'This video frame will be saved to your gallery.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, false),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: () => Navigator.pop(context, true),
+                          icon: const Icon(Icons.save_alt_rounded),
+                          label: const Text('Save to gallery'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ) ??
+          false;
+      if (!shouldSave || !mounted) return;
+
+      final permission = await PhotoManager.requestPermissionExtend(
+        requestOption: const PermissionRequestOption(
+          androidPermission: AndroidPermission(
+            type: RequestType.image,
+            mediaLocation: false,
+          ),
+        ),
+      );
+      if (!permission.hasAccess && !Platform.isAndroid) {
+        throw StateError(
+          'Photo library access is required to save screenshots.',
+        );
+      }
+
+      final filename =
+          'visionplay_${DateTime.now().millisecondsSinceEpoch}.png';
+      await PhotoManager.editor.saveImage(
+        pngBytes,
+        filename: filename,
+        title: filename,
+        desc: 'Video frame captured in VisionPlay',
+        relativePath: 'Pictures/VisionPlay',
+      );
+      if (mounted) _showToast('Screenshot saved to Pictures/VisionPlay.');
     } catch (error) {
-      if (mounted) _showToast('Could not capture video frame: $error');
+      if (mounted) _showToast('Could not save screenshot: $error');
     }
   }
 
@@ -989,6 +1132,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   Future<void> _beginVerticalGesture(DragStartDetails details) async {
     if (!ref.read(gesturesEnabledProvider)) return;
+    _hideControlsTimer?.cancel();
     _verticalGestureOnLeft =
         details.globalPosition.dx < MediaQuery.sizeOf(context).width / 2;
     if (_verticalGestureOnLeft) {
@@ -1016,12 +1160,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
   }
 
-  void _endVerticalGesture(DragEndDetails details) {
+  void _endVerticalGesture(DragEndDetails details) => _clearVerticalGesture();
+
+  void _cancelVerticalGesture() => _clearVerticalGesture();
+
+  void _clearVerticalGesture() {
     if (mounted) {
       setState(() {
         _showBrightness = false;
         _showVolume = false;
       });
+      _scheduleControlsHide();
     }
   }
 
@@ -1129,6 +1278,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _hideControlsTimer?.cancel();
+    _playButtonTapTimer?.cancel();
     unawaited(_saveProgress());
     unawaited(_detachAudioSubscriptions());
     if (_audioOnlyMode && !ref.read(backgroundAudioEnabledProvider)) {
@@ -1174,7 +1324,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 imagePath: playerBackground,
               )
             else if (controller != null && controller.value.isInitialized)
-              Center(
+              Positioned.fill(
                 child: _VideoSurface(
                   controller: controller,
                   fit: _videoFit,
@@ -1207,9 +1357,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 onDoubleTap: gesturesEnabled && !_locked
                     ? () {
                         final width = MediaQuery.sizeOf(context).width;
-                        unawaited(
-                          _seekBy((_tapX ?? width / 2) < width / 2 ? -30 : 30),
-                        );
+                        switch (doubleTapActionForPosition(
+                          tapX: _tapX ?? width / 2,
+                          screenWidth: width,
+                        )) {
+                          case PlayerDoubleTapAction.seekBackward:
+                            unawaited(_seekBy(-30));
+                          case PlayerDoubleTapAction.seekForward:
+                            unawaited(_seekBy(30));
+                          case PlayerDoubleTapAction.playPause:
+                            unawaited(_togglePlay());
+                        }
                       }
                     : null,
                 onHorizontalDragStart: gesturesEnabled && !_locked
@@ -1231,22 +1389,29 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     ? _updateVerticalGesture
                     : null,
                 onVerticalDragEnd: gesturesEnabled ? _endVerticalGesture : null,
+                onVerticalDragCancel: gesturesEnabled
+                    ? _cancelVerticalGesture
+                    : null,
                 child: const SizedBox.expand(),
               ),
             if (_seeking)
-              Center(
-                child: _SeekPreview(
-                  position: _seekPreview,
-                  difference: _seekPreview - _seekOrigin,
+              IgnorePointer(
+                child: Center(
+                  child: _SeekPreview(
+                    position: _seekPreview,
+                    difference: _seekPreview - _seekOrigin,
+                  ),
                 ),
               ),
             if (_showBrightness || _showVolume)
-              Center(
-                child: _GestureIndicator(
-                  icon: _showBrightness
-                      ? Icons.light_mode_rounded
-                      : Icons.volume_up_rounded,
-                  value: _gestureValue,
+              IgnorePointer(
+                child: Center(
+                  child: _GestureIndicator(
+                    icon: _showBrightness
+                        ? Icons.light_mode_rounded
+                        : Icons.volume_up_rounded,
+                    value: _gestureValue,
+                  ),
                 ),
               ),
             if (!_audioOnlyMode &&
@@ -1293,14 +1458,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 position: _currentPosition,
                 duration: _currentDuration,
                 onBack: () => context.pop(),
-                onPlayPause: _togglePlay,
+                onPlayPause: _handlePlayButtonTap,
                 onSeek: _seekBy,
                 onSeekTo: (position) => unawaited(_seekTo(position)),
                 onFullscreen: _toggleFullscreen,
                 onMoreOptions: _showVideoOptions,
                 onScreenshot: _captureScreenshot,
-                onCreateGif: () => unawaited(_openTrimmer(asGif: true)),
-                canCreateGif: widget.media.kind != MediaKind.stream,
+                onShare: _shareCurrentVideo,
                 onSubtitles: _showSubtitleOptions,
                 onPreviousVideo: _playPreviousVideo,
                 onNextVideo: _playNextVideo,
@@ -1493,15 +1657,12 @@ class _VideoSurface extends StatelessWidget {
           return const SizedBox.shrink();
         }
         final size = value.size;
-        return RepaintBoundary(
-          key: captureKey,
-          child: FittedBox(
-            fit: fit,
-            child: SizedBox(
-              width: size.width,
-              height: size.height,
-              child: child,
-            ),
+        return FittedBox(
+          fit: fit,
+          child: SizedBox(
+            width: size.width,
+            height: size.height,
+            child: RepaintBoundary(key: captureKey, child: child),
           ),
         );
       },
@@ -1525,8 +1686,7 @@ class _PlayerControls extends StatelessWidget {
     required this.onFullscreen,
     required this.onMoreOptions,
     required this.onScreenshot,
-    required this.onCreateGif,
-    required this.canCreateGif,
+    required this.onShare,
     required this.onSubtitles,
     required this.onPreviousVideo,
     required this.onNextVideo,
@@ -1549,8 +1709,7 @@ class _PlayerControls extends StatelessWidget {
   final VoidCallback onFullscreen;
   final VoidCallback onMoreOptions;
   final VoidCallback onScreenshot;
-  final VoidCallback onCreateGif;
-  final bool canCreateGif;
+  final VoidCallback onShare;
   final VoidCallback onSubtitles;
   final VoidCallback onPreviousVideo;
   final VoidCallback onNextVideo;
@@ -1661,7 +1820,7 @@ class _PlayerControls extends StatelessWidget {
                     ),
                     _PlayerToolButton(
                       tooltip: 'More player options',
-                      icon: Icons.more_vert_rounded,
+                      icon: Icons.more_horiz_rounded,
                       onPressed: onMoreOptions,
                     ),
                   ],
@@ -1684,13 +1843,13 @@ class _PlayerControls extends StatelessWidget {
               children: [
                 _PlayerToolButton(
                   tooltip: 'Capture video frame',
-                  icon: Icons.screenshot_monitor_rounded,
+                  icon: Icons.camera_alt_rounded,
                   onPressed: onScreenshot,
                 ),
                 _PlayerToolButton(
-                  tooltip: 'Create GIF',
-                  icon: Icons.gif_box_rounded,
-                  onPressed: canCreateGif ? onCreateGif : null,
+                  tooltip: 'Share video',
+                  icon: Icons.share_rounded,
+                  onPressed: onShare,
                 ),
               ],
             ),
@@ -1824,13 +1983,13 @@ class _PlayerControls extends StatelessWidget {
                     ),
                     _PlayerToolButton(
                       tooltip: 'Aspect ratio',
-                      icon: Icons.crop_free_rounded,
+                      icon: Icons.aspect_ratio_rounded,
                       iconSize: 23,
                       onPressed: onAspectOptions,
                     ),
                     _PlayerToolButton(
                       tooltip: 'Playback speed',
-                      icon: Icons.slow_motion_video_rounded,
+                      icon: Icons.speed_rounded,
                       iconSize: 23,
                       onPressed: onSpeedOptions,
                     ),
@@ -1874,6 +2033,71 @@ class _PlayerToolButton extends StatelessWidget {
     visualDensity: VisualDensity.compact,
     icon: Icon(icon, size: iconSize),
   );
+}
+
+class _PlayerOptionIcon extends StatelessWidget {
+  const _PlayerOptionIcon({required this.icon, this.enabled = true});
+
+  final IconData icon;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      icon,
+      size: 23,
+      color: enabled
+          ? context.palette.textPrimary
+          : context.palette.textSecondary.withValues(alpha: 0.55),
+    );
+  }
+}
+
+class _PlayerOptionTile extends StatelessWidget {
+  const _PlayerOptionTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: _PlayerOptionIcon(icon: icon, enabled: onTap != null),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      onTap: onTap,
+    );
+  }
+}
+
+class _PlayerOptionSection extends StatelessWidget {
+  const _PlayerOptionSection(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: context.palette.textSecondary,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 1.1,
+        ),
+      ),
+    );
+  }
 }
 
 class _GestureIndicator extends StatelessWidget {

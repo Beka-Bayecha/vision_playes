@@ -1,3 +1,15 @@
+enum PlayerDoubleTapAction { playPause, seekBackward, seekForward }
+
+PlayerDoubleTapAction doubleTapActionForPosition({
+  required double tapX,
+  required double screenWidth,
+}) {
+  if (screenWidth <= 0) return PlayerDoubleTapAction.playPause;
+  if (tapX < screenWidth / 3) return PlayerDoubleTapAction.seekBackward;
+  if (tapX > screenWidth * 2 / 3) return PlayerDoubleTapAction.seekForward;
+  return PlayerDoubleTapAction.playPause;
+}
+
 Duration horizontalSeekTarget({
   required Duration origin,
   required double dragDistance,
