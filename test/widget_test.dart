@@ -86,6 +86,7 @@ void main() {
       source: 'camera-1',
       kind: MediaKind.file,
       folder: 'Camera',
+      lastPlayedAt: 100,
     );
     repository.media['camera-2'] = MediaItem(
       id: 'camera-2',
@@ -106,6 +107,10 @@ void main() {
     await tester.tap(find.text('Library'));
     await tester.pumpAndSettle();
 
+    final foldersCategory = find.text('Folders').first;
+    await tester.ensureVisible(foldersCategory);
+    await tester.tap(foldersCategory);
+    await tester.pumpAndSettle();
     expect(find.text('FOLDERS'), findsOneWidget);
     expect(find.text('2 videos'), findsOneWidget);
     final cameraFolder = find.text('Camera').first;
@@ -117,6 +122,51 @@ void main() {
     expect(find.text('Camera clip one.mp4'), findsOneWidget);
     expect(find.text('Camera clip two.mp4'), findsOneWidget);
     expect(find.text('Downloaded clip.mp4'), findsNothing);
+
+    final recentCategory = find.text('Recent').first;
+    await tester.ensureVisible(recentCategory);
+    await tester.tap(recentCategory);
+    await tester.pumpAndSettle();
+    expect(find.text('Camera clip one.mp4'), findsOneWidget);
+    expect(find.text('Camera clip two.mp4'), findsNothing);
+    expect(find.text('Downloaded clip.mp4'), findsNothing);
+  });
+
+  testWidgets('library sort menu offers every modern sort order', (
+    tester,
+  ) async {
+    repository.media['sort-one'] = const MediaItem(
+      id: 'sort-one',
+      title: 'Alpha.mp4',
+      source: 'sort-one',
+      kind: MediaKind.file,
+    );
+    repository.media['sort-two'] = const MediaItem(
+      id: 'sort-two',
+      title: 'Beta.mp4',
+      source: 'sort-two',
+      kind: MediaKind.file,
+    );
+
+    await pumpApp(tester);
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    final sortButton = find.byTooltip('Sort videos');
+    await tester.ensureVisible(sortButton);
+    await tester.tap(sortButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Name: A–Z'), findsOneWidget);
+    expect(find.text('Name: Z–A'), findsOneWidget);
+    expect(find.text('Date modified: newest'), findsOneWidget);
+    expect(find.text('Date modified: oldest'), findsOneWidget);
+    expect(find.text('Size: small to big'), findsOneWidget);
+    expect(find.text('Size: big to small'), findsOneWidget);
+    expect(find.text('Recently played'), findsOneWidget);
+
+    await tester.tap(find.text('Name: Z–A'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sort · Z–A'), findsOneWidget);
   });
 
   testWidgets('library rename action updates a device video title', (

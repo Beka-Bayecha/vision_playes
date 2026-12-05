@@ -41,6 +41,9 @@ class PhotoLibraryService {
             sizeBytes: await asset.fileSize,
             folder: asset.relativePath ?? 'On this device',
             addedAt: asset.createDateTime.millisecondsSinceEpoch,
+            modifiedAt:
+                ((asset.modifiedDateSecond ?? asset.createDateSecond) ?? 0) *
+                1000,
           ),
         );
       }
@@ -53,6 +56,8 @@ class PhotoLibraryService {
   }
 
   Future<MediaItem> importFile(PlatformFile picked) async {
+    final modifiedAt =
+        (await picked.xFile.lastModified()).millisecondsSinceEpoch;
     final supportDirectory = await getApplicationSupportDirectory();
     final importDirectory = Directory(p.join(supportDirectory.path, 'videos'));
     await importDirectory.create(recursive: true);
@@ -80,6 +85,7 @@ class PhotoLibraryService {
       sizeBytes: sizeBytes,
       folder: 'Imported',
       addedAt: now,
+      modifiedAt: modifiedAt,
     );
   }
 }

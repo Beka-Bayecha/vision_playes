@@ -12,10 +12,11 @@ class MediaItem {
     this.sizeBytes = 0,
     this.folder = '',
     this.addedAt = 0,
+    int? modifiedAt,
     this.positionMs = 0,
     this.lastPlayedAt,
     this.isFavorite = false,
-  });
+  }) : modifiedAt = modifiedAt ?? addedAt;
 
   final String id;
   final String title;
@@ -27,6 +28,7 @@ class MediaItem {
   final int sizeBytes;
   final String folder;
   final int addedAt;
+  final int modifiedAt;
   final int positionMs;
   final int? lastPlayedAt;
   final bool isFavorite;
@@ -42,6 +44,7 @@ class MediaItem {
     int? sizeBytes,
     String? folder,
     int? addedAt,
+    int? modifiedAt,
     int? positionMs,
     int? lastPlayedAt,
     bool? isFavorite,
@@ -57,6 +60,7 @@ class MediaItem {
       sizeBytes: sizeBytes ?? this.sizeBytes,
       folder: folder ?? this.folder,
       addedAt: addedAt ?? this.addedAt,
+      modifiedAt: modifiedAt ?? this.modifiedAt,
       positionMs: positionMs ?? this.positionMs,
       lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
       isFavorite: isFavorite ?? this.isFavorite,
@@ -74,6 +78,7 @@ class MediaItem {
     'size_bytes': sizeBytes,
     'folder': folder,
     'added_at': addedAt,
+    'modified_at': modifiedAt,
     'position_ms': positionMs,
     'last_played_at': lastPlayedAt,
     'is_favorite': isFavorite ? 1 : 0,
@@ -90,6 +95,7 @@ class MediaItem {
     sizeBytes: row['size_bytes'] as int? ?? 0,
     folder: row['folder'] as String? ?? '',
     addedAt: row['added_at'] as int? ?? 0,
+    modifiedAt: row['modified_at'] as int? ?? row['added_at'] as int? ?? 0,
     positionMs: row['position_ms'] as int? ?? 0,
     lastPlayedAt: row['last_played_at'] as int?,
     isFavorite: row['is_favorite'] == 1,

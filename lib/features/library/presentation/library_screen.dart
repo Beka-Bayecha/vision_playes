@@ -6,6 +6,7 @@ import 'package:photo_manager/photo_manager.dart';
 import 'package:vision_player/core/providers/app_providers.dart';
 import 'package:vision_player/core/theme/app_theme.dart';
 import 'package:vision_player/features/library/data/photo_library_service.dart';
+import 'package:vision_player/features/library/domain/library_sort.dart';
 import 'package:vision_player/features/library/domain/media_item.dart';
 import 'package:vision_player/features/library/presentation/media_actions.dart';
 import 'package:vision_player/features/library/presentation/media_artwork.dart';
@@ -21,8 +22,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final _photoLibrary = PhotoLibraryService();
   bool _isScanning = false;
   bool _favoritesOnly = false;
+  _LibraryCategory _category = _LibraryCategory.videos;
   String? _folder;
-  String _sort = 'Recent';
+  LibrarySort _sort = LibrarySort.modifiedNewest;
   PermissionState? _permission;
   String? _error;
 
@@ -185,26 +187,124 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   loading: () => const SizedBox.shrink(),
                   error: (error, stack) => const SizedBox.shrink(),
                   data: (items) {
-                    final folderItems = _favoritesOnly
+                    final categoryItems = _favoritesOnly
                         ? items.where((item) => item.isFavorite).toList()
                         : items;
                     final folderCounts = <String, int>{};
                     final folderPreviews = <String, MediaItem>{};
-                    for (final item in folderItems) {
+                    final folderModifiedAt = <String, int>{};
+                    final folderLastPlayedAt = <String, int>{};
+                    final folderSizes = <String, int>{};
+                    for (final item in categoryItems) {
                       folderCounts.update(
                         item.folder,
                         (count) => count + 1,
                         ifAbsent: () => 1,
                       );
                       folderPreviews.putIfAbsent(item.folder, () => item);
+                      folderModifiedAt.update(
+                        item.folder,
+                        (value) =>
+                            value > item.modifiedAt ? value : item.modifiedAt,
+                        ifAbsent: () => item.modifiedAt,
+                      );
+                      folderLastPlayedAt.update(
+                        item.folder,
+                        (value) => value > (item.lastPlayedAt ?? 0)
+                            ? value
+                            : item.lastPlayedAt ?? 0,
+                        ifAbsent: () => item.lastPlayedAt ?? 0,
+                      );
+                      folderSizes.update(
+                        item.folder,
+                        (value) => value + item.sizeBytes,
+                        ifAbsent: () => item.sizeBytes,
+                      );
                     }
                     final folders = folderCounts.keys.toList()
-                      ..sort(
-                        (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
-                      );
+                      ..sort((a, b) {
+                        final nameA = a.isEmpty ? 'Unsorted' : a;
+                        final nameB = b.isEmpty ? 'Unsorted' : b;
+                        final byName = nameA.toLowerCase().compareTo(
+                          nameB.toLowerCase(),
+                        );
+                        final comparison = switch (_sort) {
+                          LibrarySort.nameAscending => byName,
+                          LibrarySort.nameDescending => -byName,
+                          LibrarySort.modifiedNewest =>
+                            folderModifiedAt[b]!.compareTo(
+                              folderModifiedAt[a]!,
+                            ),
+                          LibrarySort.modifiedOldest =>
+                            folderModifiedAt[a]!.compareTo(
+                              folderModifiedAt[b]!,
+                            ),
+                          LibrarySort.recentlyPlayed =>
+                            folderLastPlayedAt[b]!.compareTo(
+                              folderLastPlayedAt[a]!,
+                            ),
+                          LibrarySort.sizeSmallest => folderSizes[a]!.compareTo(
+                            folderSizes[b]!,
+                          ),
+                          LibrarySort.sizeLargest => folderSizes[b]!.compareTo(
+                            folderSizes[a]!,
+                          ),
+                        };
+                        return comparison == 0 ? byName : comparison;
+                      });
+                    final recentCount = categoryItems
+                        .where((item) => item.lastPlayedAt != null)
+                        .length;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Text(
+                          'CATEGORIES',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: palette.textSecondary),
+                        ),
+                        const SizedBox(height: 9),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              _CategoryCard(
+                                icon: Icons.video_library_rounded,
+                                label: 'Videos',
+                                count: categoryItems.length,
+                                selected: _category == _LibraryCategory.videos,
+                                onTap: () => setState(() {
+                                  _category = _LibraryCategory.videos;
+                                  _folder = null;
+                                }),
+                              ),
+                              const SizedBox(width: 10),
+                              _CategoryCard(
+                                icon: Icons.folder_rounded,
+                                label: 'Folders',
+                                count: folders.length,
+                                selected: _category == _LibraryCategory.folders,
+                                onTap: () => setState(() {
+                                  _category = _LibraryCategory.folders;
+                                  _folder = null;
+                                }),
+                              ),
+                              const SizedBox(width: 10),
+                              _CategoryCard(
+                                icon: Icons.history_rounded,
+                                label: 'Recent',
+                                count: recentCount,
+                                selected: _category == _LibraryCategory.recent,
+                                onTap: () => setState(() {
+                                  _category = _LibraryCategory.recent;
+                                  _folder = null;
+                                  _sort = LibrarySort.recentlyPlayed;
+                                }),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 13),
                         Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -223,34 +323,48 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                 _favoritesOnly = true;
                               }),
                             ),
-                            PopupMenuButton<String>(
+                            PopupMenuButton<LibrarySort>(
                               tooltip: 'Sort videos',
-                              onSelected: (sort) =>
-                                  setState(() => _sort = sort),
-                              itemBuilder: (context) => const [
-                                PopupMenuItem(
-                                  value: 'Recent',
-                                  child: Text('Recent'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'Name',
-                                  child: Text('Name A–Z'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'Duration',
-                                  child: Text('Duration'),
-                                ),
+                              onSelected: (sort) => setState(() {
+                                _sort = sort;
+                              }),
+                              itemBuilder: (context) => [
+                                for (final sort in LibrarySort.values)
+                                  PopupMenuItem(
+                                    value: sort,
+                                    child: Row(
+                                      children: [
+                                        Icon(sort.icon, size: 19),
+                                        const SizedBox(width: 11),
+                                        Expanded(child: Text(sort.label)),
+                                        if (_sort == sort)
+                                          const Icon(
+                                            Icons.check_rounded,
+                                            size: 18,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                               child: _FilterChip(
-                                label: _sort,
-                                selected: false,
+                                label: 'Sort · ${_sort.shortLabel}',
+                                selected: true,
                                 onSelected: null,
-                                icon: Icons.swap_vert_rounded,
+                                icon: Icons.tune_rounded,
                               ),
                             ),
+                            if (_folder != null)
+                              _FilterChip(
+                                label: _folder!,
+                                selected: true,
+                                onSelected: () =>
+                                    setState(() => _folder = null),
+                                icon: Icons.folder_open_rounded,
+                              ),
                           ],
                         ),
-                        if (folderItems.isNotEmpty) ...[
+                        if (_category == _LibraryCategory.folders &&
+                            categoryItems.isNotEmpty) ...[
                           const SizedBox(height: 18),
                           Row(
                             children: [
@@ -282,20 +396,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                       mainAxisSpacing: 12,
                                       childAspectRatio: 1.12,
                                     ),
-                                itemCount: folders.length + 1,
+                                itemCount: folders.length,
                                 itemBuilder: (context, index) {
-                                  if (index == 0) {
-                                    return _FolderCard(
-                                      title: 'All videos',
-                                      videoCount: folderItems.length,
-                                      icon: Icons.video_library_rounded,
-                                      previewMedia: folderItems.first,
-                                      selected: _folder == null,
-                                      onTap: () =>
-                                          setState(() => _folder = null),
-                                    );
-                                  }
-                                  final folder = folders[index - 1];
+                                  final folder = folders[index];
                                   return _FolderCard(
                                     title: folder.isEmpty ? 'Unsorted' : folder,
                                     videoCount: folderCounts[folder]!,
@@ -303,9 +406,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                         ? Icons.folder_off_rounded
                                         : Icons.folder_rounded,
                                     previewMedia: folderPreviews[folder],
-                                    selected: _folder == folder,
-                                    onTap: () =>
-                                        setState(() => _folder = folder),
+                                    selected: false,
+                                    onTap: () => setState(() {
+                                      _folder = folder;
+                                      _category = _LibraryCategory.videos;
+                                    }),
                                   );
                                 },
                               );
@@ -334,29 +439,52 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               ),
             ),
             data: (items) {
-              var filtered = items.where((item) {
-                if (_favoritesOnly && !item.isFavorite) return false;
-                if (_folder != null && item.folder != _folder) {
-                  return false;
+              final categoryItems = _favoritesOnly
+                  ? items.where((item) => item.isFavorite).toList()
+                  : items;
+              if (_category == _LibraryCategory.folders) {
+                if (categoryItems.isNotEmpty) {
+                  return const SliverToBoxAdapter(child: SizedBox.shrink());
                 }
-                return true;
-              }).toList();
-              if (_sort == 'Name') {
-                filtered.sort(
-                  (a, b) =>
-                      a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-                );
-              } else if (_sort == 'Duration') {
-                filtered.sort((a, b) => b.durationMs.compareTo(a.durationMs));
-              }
-              if (filtered.isEmpty) {
                 return SliverFillRemaining(
                   hasScrollBody: false,
                   child: _EmptyLibrary(
-                    title: items.isEmpty
+                    title: items.isEmpty ? 'No videos yet' : 'No folders found',
+                    message: items.isEmpty
+                        ? 'Find videos already on your device or import a video file to get started.'
+                        : 'Try turning off the Favorites filter.',
+                    action: items.isEmpty
+                        ? _scanDeviceVideos
+                        : () => setState(() => _favoritesOnly = false),
+                    actionLabel: items.isEmpty ? 'Find on device' : 'Show all',
+                  ),
+                );
+              }
+
+              var filtered = _category == _LibraryCategory.recent
+                  ? categoryItems
+                        .where((item) => item.lastPlayedAt != null)
+                        .toList()
+                  : categoryItems.toList();
+              if (_folder != null) {
+                filtered = filtered
+                    .where((item) => item.folder == _folder)
+                    .toList();
+              }
+              filtered = sortMediaItems(filtered, _sort);
+              if (filtered.isEmpty) {
+                final isRecent = _category == _LibraryCategory.recent;
+                return SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _EmptyLibrary(
+                    title: isRecent
+                        ? 'No recent videos yet'
+                        : items.isEmpty
                         ? 'Your next watch starts here'
                         : 'No videos match',
-                    message: items.isEmpty
+                    message: isRecent
+                        ? 'Videos you play will appear here for quick access.'
+                        : items.isEmpty
                         ? 'Find videos already on your device or import a video file to get started.'
                         : 'Try another search, folder, or filter.',
                     action: items.isEmpty
@@ -366,10 +494,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             setState(() {
                               _favoritesOnly = false;
                               _folder = null;
+                              _category = _LibraryCategory.videos;
                             });
                           },
                     actionLabel: items.isEmpty
                         ? 'Find my videos'
+                        : isRecent
+                        ? 'Browse videos'
                         : 'Clear filters',
                   ),
                 );
@@ -402,6 +533,85 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+enum _LibraryCategory { videos, folders, recent }
+
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({
+    required this.icon,
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final foreground = selected ? AppColors.blue : palette.textSecondary;
+    return SizedBox(
+      width: 128,
+      height: 68,
+      child: Material(
+        color: selected
+            ? AppColors.blue.withValues(alpha: 0.12)
+            : palette.backgroundSecondary,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected
+                    ? AppColors.blue.withValues(alpha: 0.55)
+                    : palette.border,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Icon(icon, size: 18, color: foreground),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(
+                              color: foreground,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                    ),
+                    Text(
+                      '$count',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

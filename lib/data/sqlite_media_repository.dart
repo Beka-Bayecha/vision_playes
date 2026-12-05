@@ -12,7 +12,7 @@ class SqliteMediaRepository implements MediaRepository {
     final path = p.join(await getDatabasesPath(), 'visionplay.db');
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onConfigure: (database) => database.execute('PRAGMA foreign_keys = ON'),
       onCreate: (database, version) async {
         await database.execute('''
@@ -27,6 +27,7 @@ class SqliteMediaRepository implements MediaRepository {
             size_bytes INTEGER NOT NULL DEFAULT 0,
             folder TEXT NOT NULL DEFAULT '',
             added_at INTEGER NOT NULL DEFAULT 0,
+            modified_at INTEGER NOT NULL DEFAULT 0,
             position_ms INTEGER NOT NULL DEFAULT 0,
             last_played_at INTEGER,
             is_favorite INTEGER NOT NULL DEFAULT 0
@@ -52,6 +53,16 @@ class SqliteMediaRepository implements MediaRepository {
         await database.execute(
           'CREATE INDEX media_recent_idx ON media(last_played_at DESC)',
         );
+      },
+      onUpgrade: (database, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await database.execute(
+            'ALTER TABLE media ADD COLUMN modified_at INTEGER NOT NULL DEFAULT 0',
+          );
+          await database.execute(
+            'UPDATE media SET modified_at = added_at WHERE modified_at = 0',
+          );
+        }
       },
     );
   }
@@ -208,8 +219,8 @@ class SqliteMediaRepository implements MediaRepository {
       '''
       INSERT INTO media (
         id, title, source, kind, duration_ms, width, height, size_bytes,
-        folder, added_at, position_ms, last_played_at, is_favorite
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        folder, added_at, modified_at, position_ms, last_played_at, is_favorite
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         title = CASE
           WHEN excluded.kind = 'device' THEN media.title
@@ -222,7 +233,8 @@ class SqliteMediaRepository implements MediaRepository {
         height = excluded.height,
         size_bytes = excluded.size_bytes,
         folder = excluded.folder,
-        added_at = excluded.added_at
+        added_at = excluded.added_at,
+        modified_at = excluded.modified_at
       ''',
       [
         row['id'],
@@ -235,6 +247,7 @@ class SqliteMediaRepository implements MediaRepository {
         row['size_bytes'],
         row['folder'],
         row['added_at'],
+        row['modified_at'],
         row['position_ms'],
         row['last_played_at'],
         row['is_favorite'],

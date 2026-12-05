@@ -67,6 +67,7 @@ class MemoryMediaRepository implements MediaRepository {
         sizeBytes: item.sizeBytes,
         folder: item.folder,
         addedAt: item.addedAt,
+        modifiedAt: item.modifiedAt,
         isFavorite: item.isFavorite,
       );
     }
