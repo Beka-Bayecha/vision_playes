@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vision_player/core/theme/app_theme.dart';
 import 'package:vision_player/core/providers/app_providers.dart';
 import 'package:vision_player/data/media_repository.dart';
 import 'package:vision_player/features/library/data/media_share_service.dart';
@@ -27,13 +28,43 @@ Future<void> showMediaActions(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                media.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(sheetContext).textTheme.titleMedium,
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: SizedBox(
+                      width: 58,
+                      height: 58,
+                      child: MediaArtwork(media: media),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          media.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(sheetContext).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          media.durationMs > 0
+                              ? formatDuration(media.durationMs)
+                              : media.folder,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(sheetContext).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 14),
               _ActionTile(
                 icon: Icons.play_arrow_rounded,
                 title: 'Play now',
@@ -130,7 +161,7 @@ Future<void> showMediaActions(
                 },
               ),
               _ActionTile(
-                icon: Icons.ios_share_rounded,
+                icon: Icons.share_rounded,
                 title: 'Share',
                 onTap: () async {
                   try {
@@ -332,9 +363,20 @@ class _ActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+      contentPadding: EdgeInsets.zero,
+      minLeadingWidth: 48,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: context.palette.surface,
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Icon(icon, color: context.palette.textPrimary, size: 21),
+      ),
       title: Text(title),
-      dense: true,
+      dense: false,
       onTap: onTap,
     );
   }

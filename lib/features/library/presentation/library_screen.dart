@@ -21,7 +21,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   final _photoLibrary = PhotoLibraryService();
   bool _isScanning = false;
   bool _favoritesOnly = false;
-  String _folder = 'All folders';
+  String? _folder;
   String _sort = 'Recent';
   PermissionState? _permission;
   String? _error;
@@ -185,80 +185,116 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   loading: () => const SizedBox.shrink(),
                   error: (error, stack) => const SizedBox.shrink(),
                   data: (items) {
-                    final folders =
-                        items
-                            .map((item) => item.folder)
-                            .where((folder) => folder.isNotEmpty)
-                            .toSet()
-                            .toList()
-                          ..sort();
-                    return Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    final folderItems = _favoritesOnly
+                        ? items.where((item) => item.isFavorite).toList()
+                        : items;
+                    final folderCounts = <String, int>{};
+                    for (final item in folderItems) {
+                      folderCounts.update(
+                        item.folder,
+                        (count) => count + 1,
+                        ifAbsent: () => 1,
+                      );
+                    }
+                    final folders = folderCounts.keys.toList()
+                      ..sort(
+                        (a, b) => a.toLowerCase().compareTo(b.toLowerCase()),
+                      );
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _FilterChip(
-                          label: 'All',
-                          selected: !_favoritesOnly,
-                          onSelected: () => setState(() {
-                            _favoritesOnly = false;
-                          }),
-                        ),
-                        _FilterChip(
-                          label: 'Favorites',
-                          selected: _favoritesOnly,
-                          onSelected: () => setState(() {
-                            _favoritesOnly = true;
-                          }),
-                        ),
-                        PopupMenuButton<String>(
-                          tooltip: 'Choose folder',
-                          onSelected: (folder) =>
-                              setState(() => _folder = folder),
-                          itemBuilder: (context) => [
-                            const PopupMenuItem(
-                              value: 'All folders',
-                              child: Text('All folders'),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _FilterChip(
+                              label: 'All',
+                              selected: !_favoritesOnly,
+                              onSelected: () => setState(() {
+                                _favoritesOnly = false;
+                              }),
                             ),
-                            ...folders.map(
-                              (folder) => PopupMenuItem(
-                                value: folder,
-                                child: Text(folder),
+                            _FilterChip(
+                              label: 'Favorites',
+                              selected: _favoritesOnly,
+                              onSelected: () => setState(() {
+                                _favoritesOnly = true;
+                              }),
+                            ),
+                            PopupMenuButton<String>(
+                              tooltip: 'Sort videos',
+                              onSelected: (sort) =>
+                                  setState(() => _sort = sort),
+                              itemBuilder: (context) => const [
+                                PopupMenuItem(
+                                  value: 'Recent',
+                                  child: Text('Recent'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'Name',
+                                  child: Text('Name A–Z'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'Duration',
+                                  child: Text('Duration'),
+                                ),
+                              ],
+                              child: _FilterChip(
+                                label: _sort,
+                                selected: false,
+                                onSelected: null,
+                                icon: Icons.swap_vert_rounded,
                               ),
                             ),
                           ],
-                          child: _FilterChip(
-                            label: _folder == 'All folders'
-                                ? 'Folders'
-                                : _folder,
-                            selected: _folder != 'All folders',
-                            onSelected: null,
-                            icon: Icons.folder_open_rounded,
-                          ),
                         ),
-                        PopupMenuButton<String>(
-                          tooltip: 'Sort videos',
-                          onSelected: (sort) => setState(() => _sort = sort),
-                          itemBuilder: (context) => const [
-                            PopupMenuItem(
-                              value: 'Recent',
-                              child: Text('Recent'),
-                            ),
-                            PopupMenuItem(
-                              value: 'Name',
-                              child: Text('Name A–Z'),
-                            ),
-                            PopupMenuItem(
-                              value: 'Duration',
-                              child: Text('Duration'),
-                            ),
-                          ],
-                          child: _FilterChip(
-                            label: _sort,
-                            selected: false,
-                            onSelected: null,
-                            icon: Icons.swap_vert_rounded,
+                        if (folderItems.isNotEmpty) ...[
+                          const SizedBox(height: 18),
+                          Row(
+                            children: [
+                              Text(
+                                'FOLDERS',
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                              const Spacer(),
+                              Text(
+                                '${folders.length} ${folders.length == 1 ? 'folder' : 'folders'}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
-                        ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 116,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              itemCount: folders.length + 1,
+                              separatorBuilder: (context, index) =>
+                                  const SizedBox(width: 10),
+                              itemBuilder: (context, index) {
+                                if (index == 0) {
+                                  return _FolderCard(
+                                    title: 'All videos',
+                                    videoCount: folderItems.length,
+                                    icon: Icons.video_library_rounded,
+                                    selected: _folder == null,
+                                    onTap: () => setState(() => _folder = null),
+                                  );
+                                }
+                                final folder = folders[index - 1];
+                                return _FolderCard(
+                                  title: folder.isEmpty ? 'Unsorted' : folder,
+                                  videoCount: folderCounts[folder]!,
+                                  icon: folder.isEmpty
+                                      ? Icons.folder_off_rounded
+                                      : Icons.folder_rounded,
+                                  selected: _folder == folder,
+                                  onTap: () => setState(() => _folder = folder),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
                       ],
                     );
                   },
@@ -283,7 +319,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             data: (items) {
               var filtered = items.where((item) {
                 if (_favoritesOnly && !item.isFavorite) return false;
-                if (_folder != 'All folders' && item.folder != _folder) {
+                if (_folder != null && item.folder != _folder) {
                   return false;
                 }
                 return true;
@@ -312,7 +348,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             ref.read(librarySearchProvider.notifier).update('');
                             setState(() {
                               _favoritesOnly = false;
-                              _folder = 'All folders';
+                              _folder = null;
                             });
                           },
                     actionLabel: items.isEmpty
@@ -349,6 +385,97 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FolderCard extends StatelessWidget {
+  const _FolderCard({
+    required this.title,
+    required this.videoCount,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final int videoCount;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final borderRadius = BorderRadius.circular(18);
+    return SizedBox(
+      width: 164,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: borderRadius,
+        child: InkWell(
+          borderRadius: borderRadius,
+          onTap: onTap,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: selected
+                  ? AppColors.blue.withValues(alpha: 0.1)
+                  : palette.backgroundSecondary,
+              borderRadius: borderRadius,
+              border: Border.all(
+                color: selected ? AppColors.blue : palette.border,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? AppColors.blue.withValues(alpha: 0.16)
+                              : palette.surface,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          icon,
+                          size: 19,
+                          color: selected
+                              ? AppColors.blue
+                              : palette.textSecondary,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '$videoCount',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                  const Spacer(),
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    videoCount == 1 ? 'video' : 'videos',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -401,7 +528,7 @@ class _LibraryVideoCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 5),
                     _RoundIconButton(
-                      icon: Icons.more_horiz_rounded,
+                      icon: Icons.more_vert_rounded,
                       tooltip: 'More actions',
                       onPressed: onMore,
                       compact: true,
@@ -462,6 +589,9 @@ class _RoundIconButton extends StatelessWidget {
           alpha: 0.9,
         ),
         foregroundColor: context.palette.textPrimary,
+        side: BorderSide(
+          color: context.palette.textSecondary.withValues(alpha: 0.22),
+        ),
       ),
       icon: Icon(icon, size: compact ? 17 : 20),
     );

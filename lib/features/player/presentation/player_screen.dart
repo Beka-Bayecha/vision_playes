@@ -56,6 +56,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   bool _fullscreen = false;
   bool _audioOnlyMode = false;
   bool _muted = false;
+  bool _completionHandled = false;
+  bool _isNavigatingToNext = false;
   bool _seeking = false;
   bool _showBrightness = false;
   bool _showVolume = false;
@@ -176,23 +178,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     PlaybackQueue.instance.setQueue(items, widget.media);
   }
 
-  Future<void> _playNextVideo() async {
-    await _queueReady;
-    final next = PlaybackQueue.instance.nextAfterCurrent();
-    if (next == null) {
-      _showToast('No next video. Use the video menu to queue one.');
-      return;
+  Future<void> _playNextVideo({bool automatic = false}) async {
+    if (_isNavigatingToNext) return;
+    _isNavigatingToNext = true;
+    try {
+      await _queueReady;
+      await _saveProgress();
+      final next = PlaybackQueue.instance.nextAfterCurrent();
+      if (next == null) {
+        if (!automatic) {
+          _showToast('No next video. Use the video menu to queue one.');
+        }
+        return;
+      }
+      if (!mounted) return;
+      context.pushReplacement(
+        '/player',
+        extra: PlayerRouteArguments(
+          media: next,
+          queue: PlaybackQueue.instance.items,
+          startInAudioOnly: _audioOnlyMode,
+        ),
+      );
+    } catch (error) {
+      if (mounted) _showToast('Could not play next video: $error');
+    } finally {
+      _isNavigatingToNext = false;
     }
-    await _saveProgress();
-    if (!mounted) return;
-    context.pushReplacement(
-      '/player',
-      extra: PlayerRouteArguments(
-        media: next,
-        queue: PlaybackQueue.instance.items,
-        startInAudioOnly: _audioOnlyMode,
-      ),
-    );
   }
 
   Future<void> _playPreviousVideo() async {
@@ -234,10 +246,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       unawaited(_saveProgress());
     }
     if (controller.value.isCompleted) {
-      unawaited(_saveProgress());
-      _showControls();
+      _handlePlaybackCompleted();
+    } else {
+      _completionHandled = false;
     }
     if (mounted) setState(() {});
+  }
+
+  void _handlePlaybackCompleted() {
+    if (_completionHandled) return;
+    _completionHandled = true;
+    _showControls();
+    unawaited(_playNextVideo(automatic: true));
   }
 
   void _onAudioPositionChanged(Duration position) {
@@ -510,7 +530,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _audioPositionSubscription = player.positionStream.listen(
       _onAudioPositionChanged,
     );
-    _audioStateSubscription = player.playerStateStream.listen((_) {
+    _audioStateSubscription = player.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        _handlePlaybackCompleted();
+      } else {
+        _completionHandled = false;
+      }
       if (mounted) setState(() {});
     });
     _audioErrorSubscription = player.errorStream.listen((error) {
@@ -1454,6 +1479,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 media: widget.media,
                 fullscreen: _fullscreen,
                 audioOnly: _audioOnlyMode,
+                muted: _muted,
                 playing: _isPlaying,
                 position: _currentPosition,
                 duration: _currentDuration,
@@ -1471,6 +1497,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 onAspectOptions: () => unawaited(_showAspectOptions()),
                 onSpeedOptions: () => unawaited(_showSpeedOptions()),
                 onToggleAudioOnly: _toggleAudioOnly,
+                onToggleMute: () => unawaited(_toggleMute()),
                 onLock: () => setState(() {
                   _locked = true;
                   _controlsVisible = false;
@@ -1676,6 +1703,7 @@ class _PlayerControls extends StatelessWidget {
     required this.media,
     required this.fullscreen,
     required this.audioOnly,
+    required this.muted,
     required this.playing,
     required this.position,
     required this.duration,
@@ -1693,12 +1721,14 @@ class _PlayerControls extends StatelessWidget {
     required this.onAspectOptions,
     required this.onSpeedOptions,
     required this.onToggleAudioOnly,
+    required this.onToggleMute,
     required this.onLock,
   });
 
   final MediaItem media;
   final bool fullscreen;
   final bool audioOnly;
+  final bool muted;
   final bool playing;
   final Duration position;
   final Duration duration;
@@ -1716,6 +1746,7 @@ class _PlayerControls extends StatelessWidget {
   final VoidCallback onAspectOptions;
   final VoidCallback onSpeedOptions;
   final VoidCallback onToggleAudioOnly;
+  final VoidCallback onToggleMute;
   final VoidCallback onLock;
 
   @override
@@ -1803,20 +1834,17 @@ class _PlayerControls extends StatelessWidget {
                           ? Icons.videocam_rounded
                           : Icons.headphones_rounded,
                     ),
-                    TextButton(
+                    _PlayerToolButton(
+                      tooltip: 'Subtitles',
+                      icon: Icons.subtitles_rounded,
                       onPressed: onSubtitles,
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(40, 40),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                      ),
-                      child: const Text(
-                        'CC',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                    ),
+                    _PlayerToolButton(
+                      tooltip: muted ? 'Unmute' : 'Mute',
+                      icon: muted
+                          ? Icons.volume_off_rounded
+                          : Icons.volume_up_rounded,
+                      onPressed: onToggleMute,
                     ),
                     _PlayerToolButton(
                       tooltip: 'More player options',
