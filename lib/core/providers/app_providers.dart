@@ -231,7 +231,7 @@ class AppThemeMode extends Notifier<bool> {
 
   @override
   bool build() {
-    return ref.watch(sharedPreferencesProvider).getBool(_key) ?? false;
+    return ref.watch(sharedPreferencesProvider).getBool(_key) ?? true;
   }
 
   Future<void> update(bool value) async {

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,6 +31,45 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('shows the animated brand before opening the dashboard', (
+    tester,
+  ) async {
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          mediaRepositoryProvider.overrideWithValue(repository),
+          sharedPreferencesProvider.overrideWithValue(preferences),
+        ],
+        child: const VisionPlayApp(),
+      ),
+    );
+
+    await tester.pump();
+    expect(find.byKey(const ValueKey('opening-logo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('opening-music-note')), findsOneWidget);
+    final noteBefore = tester
+        .widget<Transform>(
+          find.byKey(const ValueKey('opening-music-note-motion')),
+        )
+        .transform
+        .getTranslation()
+        .y;
+    await tester.pump(const Duration(milliseconds: 500));
+    final noteDuring = tester
+        .widget<Transform>(
+          find.byKey(const ValueKey('opening-music-note-motion')),
+        )
+        .transform
+        .getTranslation()
+        .y;
+    expect(noteDuring, lessThan(noteBefore - 10));
+
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('opening-logo')), findsNothing);
+    expect(find.text('Good evening.'), findsOneWidget);
+  });
+
   testWidgets('shows the VisionPlay dashboard and linked collections', (
     tester,
   ) async {
@@ -46,6 +86,14 @@ void main() {
     await pumpApp(tester);
 
     expect(find.text('VisionPlay'), findsOneWidget);
+    expect(find.byType(SvgPicture), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Semantics && widget.properties.label == 'VisionPlay logo',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Good evening.'), findsOneWidget);
     expect(find.text('Evening walk.mp4'), findsWidgets);
 

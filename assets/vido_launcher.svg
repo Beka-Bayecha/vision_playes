@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="blue" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#2EE6FF"/>
+      <stop offset="0.55" stop-color="#1A8CFF"/>
+      <stop offset="1" stop-color="#1747E8"/>
+    </linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCE6FF"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="230" fill="#050A2E"/>
+  <g transform="translate(0,-45)">
+    <polygon points="190,255 394,255 506,397 506,650"
+             fill="url(#white)" stroke="url(#white)" stroke-width="28" stroke-linejoin="round"/>
+    <g fill="#050A2E" transform="translate(292,255) rotate(51.3)">
+      <rect x="45" y="-62" width="36" height="26" rx="7"/>
+      <rect x="115" y="-62" width="36" height="26" rx="7"/>
+      <rect x="185" y="-62" width="36" height="26" rx="7"/>
+      <rect x="45" y="36" width="36" height="26" rx="7"/>
+      <rect x="115" y="36" width="36" height="26" rx="7"/>
+      <rect x="185" y="36" width="36" height="26" rx="7"/>
+    </g>
+    <polygon points="834,255 630,255 518,397 518,650"
+             fill="#050A2E" stroke="#050A2E" stroke-width="52" stroke-linejoin="round"/>
+    <polygon points="834,255 630,255 518,397 518,650"
+             fill="url(#blue)" stroke="url(#blue)" stroke-width="28" stroke-linejoin="round"/>
+    <polygon points="632,300 632,410 742,355"
+             fill="#050A2E" stroke="#050A2E" stroke-width="22" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(-10,0)" fill="#FFFFFF">
+    <polygon points="300,742 338,742 360,822 382,742 420,742 376,880 344,880"/>
+    <rect x="450" y="778" width="34" height="102" rx="7"/>
+    <circle cx="566" cy="829" r="37" fill="none" stroke="#FFFFFF" stroke-width="30"/>
+    <rect x="584" y="740" width="34" height="140" rx="7"/>
+    <circle cx="692" cy="829" r="37" fill="none" stroke="#FFFFFF" stroke-width="30"/>
+  </g>
+  <g transform="translate(-10,0)" fill="url(#blue)">
+    <ellipse cx="465" cy="744" rx="22" ry="16" transform="rotate(-22 465 744)"/>
+    <rect x="481" y="680" width="10" height="62" rx="4"/>
+    <path d="M491 680 C520 684 532 704 526 730 C522 714 510 706 491 704 Z"/>
+  </g>
+</svg>

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vision_player/core/providers/app_providers.dart';
@@ -250,23 +251,7 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [AppColors.blue, AppColors.cyan],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: const Icon(
-            Icons.play_arrow_rounded,
-            color: Colors.white,
-            size: 29,
-          ),
-        ),
+        const _AnimatedBrandLogo(),
         const SizedBox(width: 11),
         Text(
           'VisionPlay',
@@ -285,6 +270,62 @@ class _TopBar extends StatelessWidget {
           icon: const Icon(Icons.tune_rounded),
         ),
       ],
+    );
+  }
+}
+
+class _AnimatedBrandLogo extends StatefulWidget {
+  const _AnimatedBrandLogo();
+
+  @override
+  State<_AnimatedBrandLogo> createState() => _AnimatedBrandLogoState();
+}
+
+class _AnimatedBrandLogoState extends State<_AnimatedBrandLogo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 850),
+  )..forward();
+
+  late final Animation<double> _scale = Tween<double>(
+    begin: 0.62,
+    end: 1,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
+
+  late final Animation<double> _rotation = Tween<double>(
+    begin: -0.16,
+    end: 0,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'VisionPlay logo',
+      container: true,
+      child: AnimatedBuilder(
+        animation: _controller,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: SvgPicture.asset(
+            'assets/vido_logo_icon.svg',
+            width: 48,
+            height: 48,
+            fit: BoxFit.cover,
+            excludeFromSemantics: true,
+          ),
+        ),
+        builder: (context, child) => Transform.rotate(
+          angle: _rotation.value,
+          child: Transform.scale(scale: _scale.value, child: child),
+        ),
+      ),
     );
   }
 }
@@ -632,12 +673,12 @@ class _RailLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: 76,
       child: Center(
         child: LinearProgressIndicator(
           color: AppColors.blue,
-          backgroundColor: Color(0xFF17243A),
+          backgroundColor: context.palette.surface,
         ),
       ),
     );

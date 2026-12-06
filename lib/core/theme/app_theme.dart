@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppColors {
-  static const blue = Color(0xFF287BFF);
-  static const cyan = Color(0xFF42D9F5);
+  static const blue = Color(0xFF1A8CFF);
+  static const cyan = Color(0xFF2878DF);
   static const danger = Color(0xFFFF6B79);
 }
 
@@ -34,12 +34,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
   );
 
   static const light = AppPalette(
-    background: Color(0xFFF4F7FC),
+    background: Color(0xFFF9FAFF),
     backgroundSecondary: Color(0xFFFFFFFF),
-    surface: Color(0xFFE9EFF8),
-    textPrimary: Color(0xFF17243A),
-    textSecondary: Color(0xFF63728A),
-    border: Color(0xFFD8E1EF),
+    surface: Color(0xFFF0F3F8),
+    textPrimary: Color(0xFF07182D),
+    textSecondary: Color(0xFF56657A),
+    border: Color(0xFFD8DFEA),
   );
 
   @override
@@ -149,6 +149,15 @@ abstract final class AppTheme {
         backgroundColor: palette.backgroundSecondary,
         indicatorColor: AppColors.blue.withValues(alpha: 0.15),
         height: 72,
+        elevation: 0,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? AppColors.blue
+                : palette.textSecondary,
+            size: 23,
+          ),
+        ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
             color: states.contains(WidgetState.selected)
