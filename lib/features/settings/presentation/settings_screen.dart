@@ -342,18 +342,18 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               ListTile(
                 leading: const Icon(Icons.play_circle_outline_rounded),
-                title: Text(text(AppText.aboutVisionPlay)),
+                title: Text(text(AppText.aboutVido)),
                 subtitle: const Text('Your Videos. Your Streams. One Player.'),
                 trailing: const Text('1.0.0'),
                 onTap: () => showAboutDialog(
                   context: context,
-                  applicationName: 'VisionPlay',
+                  applicationName: 'Vido',
                   applicationVersion: '1.0.0',
                   applicationLegalese: 'Your Videos. Your Streams. One Player.',
                   children: const [
                     SizedBox(height: 12),
                     Text(
-                      'VisionPlay plays local videos and authorized direct MP4 or HLS streams. Your videos remain on your device.',
+                      'Vido plays local videos and authorized direct MP4 or HLS streams. Your videos remain on your device.',
                     ),
                   ],
                 ),

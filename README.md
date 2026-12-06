@@ -1,8 +1,8 @@
-# VisionPlay
+# Vido
 
 **Your Videos. Your Streams. One Player.**
 
-VisionPlay is a Flutter video player for videos available through the device's
+Vido is a Flutter video player for videos available through the device's
 authorized media library or file picker, and authorized direct HTTPS MP4/HLS
 URLs. Local video files remain on the device.
 

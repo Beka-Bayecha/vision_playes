@@ -21,7 +21,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
-            VisionPlayNavigationShell(navigationShell: navigationShell),
+            VidoNavigationShell(navigationShell: navigationShell),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -107,8 +107,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-class VisionPlayNavigationShell extends ConsumerWidget {
-  const VisionPlayNavigationShell({required this.navigationShell, super.key});
+class VidoNavigationShell extends ConsumerWidget {
+  const VidoNavigationShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 

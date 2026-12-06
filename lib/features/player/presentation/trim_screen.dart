@@ -104,13 +104,13 @@ class _TrimScreenState extends ConsumerState<TrimScreen> {
         await PhotoManager.editor.saveImageWithPath(
           outputFile.path,
           title: p.basename(outputFile.path),
-          relativePath: 'Pictures/VisionPlay',
+          relativePath: 'Pictures/Vido',
         );
       } else {
         await PhotoManager.editor.saveVideo(
           outputFile,
           title: p.basename(outputFile.path),
-          relativePath: 'Movies/VisionPlay',
+          relativePath: 'Movies/Vido',
         );
       }
       if (!widget.arguments.asGif) {
@@ -130,7 +130,7 @@ class _TrimScreenState extends ConsumerState<TrimScreen> {
       }
       await MediaShareService().shareFile(
         outputFile,
-        widget.arguments.asGif ? 'VisionPlay GIF' : 'VisionPlay video clip',
+        widget.arguments.asGif ? 'Vido GIF' : 'Vido video clip',
       );
       if (mounted) {
         ScaffoldMessenger.of(context)

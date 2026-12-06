@@ -145,7 +145,7 @@ class StreamsScreen extends ConsumerWidget {
                       SizedBox(width: 11),
                       Expanded(
                         child: Text(
-                          'VisionPlay plays direct video URLs only. No platform scraping or DRM circumvention.',
+                          'Vido plays direct video URLs only. No platform scraping or DRM circumvention.',
                         ),
                       ),
                     ],

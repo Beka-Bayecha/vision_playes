@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "vision_player" "\0"
+            VALUE "FileDescription", "Vido" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "vision_player" "\0"
+            VALUE "InternalName", "Vido" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "vision_player.exe" "\0"
-            VALUE "ProductName", "vision_player" "\0"
+            VALUE "OriginalFilename", "Vido.exe" "\0"
+            VALUE "ProductName", "Vido" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

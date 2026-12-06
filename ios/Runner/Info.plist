@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>VisionPlay</string>
+	<string>Vido</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>VisionPlay</string>
+	<string>Vido</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -27,9 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>VisionPlay uses your permission to find and play videos you choose from your photo library. Your videos stay on your device.</string>
+	<string>Vido uses your permission to find and play videos you choose from your photo library. Your videos stay on your device.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>VisionPlay saves screenshots, trimmed videos, and GIFs to your photo library when you ask.</string>
+	<string>Vido saves screenshots, trimmed videos, and GIFs to your photo library when you ask.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

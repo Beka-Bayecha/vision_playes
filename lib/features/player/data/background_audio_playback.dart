@@ -28,7 +28,7 @@ class BackgroundAudioPlayback {
         tag: background.MediaItem(
           id: media.id,
           title: media.title,
-          album: 'VisionPlay',
+          album: 'Vido',
           duration: Duration(milliseconds: media.durationMs),
         ),
       ),

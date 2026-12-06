@@ -1065,15 +1065,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       }
 
       final filename =
-          'visionplay_${DateTime.now().millisecondsSinceEpoch}.png';
+          'vido_${DateTime.now().millisecondsSinceEpoch}.png';
       await PhotoManager.editor.saveImage(
         pngBytes,
         filename: filename,
         title: filename,
-        desc: 'Video frame captured in VisionPlay',
-        relativePath: 'Pictures/VisionPlay',
+        desc: 'Video frame captured in Vido',
+        relativePath: 'Pictures/Vido',
       );
-      if (mounted) _showToast('Screenshot saved to Pictures/VisionPlay.');
+      if (mounted) _showToast('Screenshot saved to Pictures/Vido.');
     } catch (error) {
       if (mounted) _showToast('Could not save screenshot: $error');
     }

@@ -61,7 +61,7 @@ class HomeScreen extends ConsumerWidget {
                   error: (error, stack) => _FeaturedCard(
                     title: 'Your videos. Your streams.',
                     subtitle: 'A better place for every video.',
-                    eyebrow: 'WELCOME TO VISIONPLAY',
+                    eyebrow: 'WELCOME TO VIDO',
                     media: null,
                     onTap: () => context.go('/library'),
                   ),
@@ -80,7 +80,7 @@ class HomeScreen extends ConsumerWidget {
                       eyebrow: (featured?.isResumable ?? false)
                           ? ''
                           : featured == null
-                          ? 'WELCOME TO VISIONPLAY'
+                          ? 'WELCOME TO VIDO'
                           : 'RECENTLY PLAYED',
                       media: featured,
                       onTap: () {
@@ -220,7 +220,7 @@ class HomeScreen extends ConsumerWidget {
                 const SizedBox(height: 26),
                 Center(
                   child: Text(
-                    'VISIONPLAY  ·  YOUR VIDEOS. YOUR STREAMS. ONE PLAYER.',
+                    'VIDO  ·  YOUR VIDEOS. YOUR STREAMS. ONE PLAYER.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: palette.textSecondary.withValues(alpha: 0.65),
@@ -250,7 +250,7 @@ class _TopBar extends StatelessWidget {
         const _AnimatedBrandLogo(),
         const SizedBox(width: 11),
         Text(
-          'VisionPlay',
+          'Vido',
           style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontSize: 20, letterSpacing: -0.5),
         ),
@@ -303,7 +303,7 @@ class _AnimatedBrandLogoState extends State<_AnimatedBrandLogo>
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'VisionPlay logo',
+      label: 'Vido logo',
       container: true,
       child: AnimatedBuilder(
         animation: _controller,

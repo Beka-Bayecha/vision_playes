@@ -25,7 +25,7 @@ void main() {
           mediaRepositoryProvider.overrideWithValue(repository),
           sharedPreferencesProvider.overrideWithValue(preferences),
         ],
-        child: const VisionPlayApp(),
+        child: const VidoApp(),
       ),
     );
     await tester.pumpAndSettle();
@@ -40,7 +40,7 @@ void main() {
     expect(find.text('Good evening.'), findsOneWidget);
   });
 
-  testWidgets('shows the VisionPlay dashboard and linked collections', (
+  testWidgets('shows the Vido dashboard and linked collections', (
     tester,
   ) async {
     repository.media['recent'] = MediaItem(
@@ -54,13 +54,13 @@ void main() {
       isFavorite: true,
     );
     await pumpApp(tester);
-
-    expect(find.text('VisionPlay'), findsOneWidget);
+    expect(find.text('Vido'), findsOneWidget);
+    expect(find.text('VisionPlay'), findsNothing);
     expect(find.byType(SvgPicture), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (widget) =>
-            widget is Semantics && widget.properties.label == 'VisionPlay logo',
+            widget is Semantics && widget.properties.label == 'Vido logo',
       ),
       findsOneWidget,
     );

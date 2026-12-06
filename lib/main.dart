@@ -38,7 +38,7 @@ class _StartupAppState extends State<_StartupApp> {
   Future<SharedPreferences> _initialize() async {
     await JustAudioBackground.init(
       androidNotificationChannelId: 'com.example.vision_player.audio',
-      androidNotificationChannelName: 'VisionPlay audio playback',
+      androidNotificationChannelName: 'Vido audio playback',
       androidNotificationOngoing: true,
     );
     return SharedPreferences.getInstance();
@@ -57,7 +57,7 @@ class _StartupAppState extends State<_StartupApp> {
               body: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
-                  child: Text('Unable to start VisionPlay: ${snapshot.error}'),
+                  child: Text('Unable to start Vido: ${snapshot.error}'),
                 ),
               ),
             ),
@@ -70,7 +70,7 @@ class _StartupAppState extends State<_StartupApp> {
             overrides: [
               sharedPreferencesProvider.overrideWithValue(preferences),
             ],
-            child: const VisionPlayApp(),
+            child: const VidoApp(),
           );
         }
 
@@ -87,8 +87,8 @@ class _StartupAppState extends State<_StartupApp> {
   }
 }
 
-class VisionPlayApp extends ConsumerWidget {
-  const VisionPlayApp({super.key});
+class VidoApp extends ConsumerWidget {
+  const VidoApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -100,7 +100,7 @@ class VisionPlayApp extends ConsumerWidget {
     final themeMode = lightTheme ? ThemeMode.light : ThemeMode.dark;
 
     final app = MaterialApp.router(
-      title: 'VisionPlay',
+      title: 'Vido',
       debugShowCheckedModeBanner: false,
       locale: Locale(language == 'om' ? 'en' : language),
       supportedLocales: [
