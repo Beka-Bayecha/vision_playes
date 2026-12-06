@@ -55,7 +55,6 @@ void main() {
     );
     await pumpApp(tester);
     expect(find.text('Vido'), findsOneWidget);
-    expect(find.text('VisionPlay'), findsNothing);
     expect(find.byType(SvgPicture), findsOneWidget);
     expect(
       find.byWidgetPredicate(

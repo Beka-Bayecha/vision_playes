@@ -1095,7 +1095,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       return;
     }
     try {
-      final entered = await const MethodChannel('visionplay/player')
+      final entered = await const MethodChannel('vido/player')
           .invokeMethod<bool>('enterPictureInPicture');
       if (entered != true) {
         _showToast('Picture-in-picture could not be started.');

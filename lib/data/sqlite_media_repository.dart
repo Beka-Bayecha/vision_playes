@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:vision_player/data/media_database_migration.dart';
 import 'package:vision_player/data/media_repository.dart';
 import 'package:vision_player/features/library/domain/media_item.dart';
 
@@ -9,7 +10,9 @@ class SqliteMediaRepository implements MediaRepository {
   Future<Database> get _db => _opening ??= _open();
 
   Future<Database> _open() async {
-    final path = p.join(await getDatabasesPath(), 'visionplay.db');
+    final directory = await getDatabasesPath();
+    await const MediaDatabaseMigration().migrate(directory);
+    final path = p.join(directory, MediaDatabaseMigration.databaseName);
     return openDatabase(
       path,
       version: 2,

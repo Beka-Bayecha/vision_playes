@@ -9,7 +9,7 @@ import 'support/memory_media_repository.dart';
 void main() {
   test('deletes an imported video and its library record', () async {
     final temporaryDirectory = await Directory.systemTemp.createTemp(
-      'visionplay-delete-',
+      'vido-delete-',
     );
     addTearDown(() => temporaryDirectory.delete(recursive: true));
     final file = File(

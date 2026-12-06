@@ -9,7 +9,7 @@ import 'support/memory_media_repository.dart';
 
 void main() {
   test('renames imported files and updates their library source', () async {
-    final directory = await Directory.current.createTemp('visionplay-rename-');
+    final directory = await Directory.current.createTemp('vido-rename-');
     addTearDown(() => directory.delete(recursive: true));
     final source = File(p.join(directory.path, 'original.mp4'));
     await source.writeAsBytes([1]);
@@ -31,7 +31,7 @@ void main() {
   });
 
   test('does not replace another file with the requested name', () async {
-    final directory = await Directory.current.createTemp('visionplay-rename-');
+    final directory = await Directory.current.createTemp('vido-rename-');
     addTearDown(() => directory.delete(recursive: true));
     final source = File(p.join(directory.path, 'original.mp4'));
     final existing = File(p.join(directory.path, 'Taken.mp4'));

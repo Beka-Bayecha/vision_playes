@@ -12,7 +12,7 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            "visionplay/player",
+            "vido/player",
         ).setMethodCallHandler { call, result ->
             if (call.method != "enterPictureInPicture") {
                 result.notImplemented()
