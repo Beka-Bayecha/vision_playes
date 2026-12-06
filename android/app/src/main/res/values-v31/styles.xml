@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowBackground">@drawable/launch_background</item>
+        <item name="android:windowSplashScreenBackground">#FFF9FAFF</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#FF050A2E</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/animated_splash_logo</item>
+        <item name="android:windowSplashScreenAnimationDuration">4000</item>
+    </style>
+</resources>

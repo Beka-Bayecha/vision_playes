@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vision_player/core/theme/app_theme.dart';
 import 'package:vision_player/core/providers/app_providers.dart';
 import 'package:vision_player/data/media_repository.dart';
+import 'package:vision_player/features/library/data/media_delete_service.dart';
 import 'package:vision_player/features/library/data/media_share_service.dart';
 import 'package:vision_player/features/library/data/media_rename_service.dart';
 import 'package:vision_player/features/library/domain/media_item.dart';
@@ -237,6 +238,44 @@ Future<void> showMediaActions(
                     },
                   ),
                 ),
+              const Divider(height: 12),
+              _ActionTile(
+                icon: Icons.delete_outline_rounded,
+                title: media.kind == MediaKind.stream
+                    ? 'Remove stream'
+                    : 'Delete video',
+                destructive: true,
+                onTap: () async {
+                  final confirmed = await _confirmDelete(pageContext, media);
+                  if (confirmed != true ||
+                      !sheetContext.mounted ||
+                      !pageContext.mounted) {
+                    return;
+                  }
+                  Navigator.pop(sheetContext);
+                  try {
+                    await MediaDeleteService().delete(repository, media);
+                    if (pageContext.mounted) {
+                      _invalidateMedia(ref);
+                      _showMessage(
+                        pageContext,
+                        media.kind == MediaKind.stream
+                            ? 'Stream removed'
+                            : 'Video deleted',
+                      );
+                    }
+                  } catch (error) {
+                    if (pageContext.mounted) {
+                      _showMessage(
+                        pageContext,
+                        media.kind == MediaKind.stream
+                            ? 'Could not remove stream: $error'
+                            : 'Could not delete video: $error',
+                      );
+                    }
+                  }
+                },
+              ),
             ],
           ),
         ),
@@ -316,6 +355,31 @@ class _RenameVideoDialogState extends State<_RenameVideoDialog> {
   }
 }
 
+Future<bool?> _confirmDelete(BuildContext context, MediaItem media) {
+  final isStream = media.kind == MediaKind.stream;
+  return showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(isStream ? 'Remove stream?' : 'Delete video?'),
+      content: Text(
+        isStream
+            ? 'Remove "${media.title}" from your saved streams?'
+            : 'This will permanently delete "${media.title}" from your device.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: Text(isStream ? 'Remove' : 'Delete'),
+        ),
+      ],
+    ),
+  );
+}
+
 void _showMediaDetails(BuildContext context, MediaItem media) {
   final dimensions = media.width > 0 && media.height > 0
       ? '${media.width} × ${media.height}'
@@ -378,11 +442,13 @@ class _ActionTile extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.onTap,
+    this.destructive = false,
   });
 
   final IconData icon;
   final String title;
   final VoidCallback onTap;
+  final bool destructive;
 
   @override
   Widget build(BuildContext context) {
@@ -397,9 +463,20 @@ class _ActionTile extends StatelessWidget {
           color: context.palette.surface,
           borderRadius: BorderRadius.circular(13),
         ),
-        child: Icon(icon, color: context.palette.textPrimary, size: 21),
+        child: Icon(
+          icon,
+          color: destructive
+              ? Theme.of(context).colorScheme.error
+              : context.palette.textPrimary,
+          size: 21,
+        ),
       ),
-      title: Text(title),
+      title: Text(
+        title,
+        style: destructive
+            ? TextStyle(color: Theme.of(context).colorScheme.error)
+            : null,
+      ),
       dense: false,
       onTap: onTap,
     );

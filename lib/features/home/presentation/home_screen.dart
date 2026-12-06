@@ -38,12 +38,6 @@ class HomeScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'YOUR PERSONAL CINEMA',
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: AppColors.cyan),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
                             'Good evening.',
                             style: Theme.of(context).textTheme.headlineMedium,
                           ),
@@ -80,12 +74,14 @@ class HomeScreen extends ConsumerWidget {
                       title: featured?.title ?? 'Your videos. Your streams.',
                       subtitle: featured != null
                           ? featured.isResumable
-                                ? 'Pick up right where you left off.'
+                                ? ''
                                 : 'Recently played. Ready when you are.'
                           : 'A better place for every video.',
                       eyebrow: (featured?.isResumable ?? false)
-                          ? 'CONTINUE WATCHING'
-                          : 'YOUR PRIVATE CINEMA',
+                          ? ''
+                          : featured == null
+                          ? 'WELCOME TO VISIONPLAY'
+                          : 'RECENTLY PLAYED',
                       media: featured,
                       onTap: () {
                         if (featured == null) {
@@ -99,7 +95,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 25),
                 Text(
-                  'PICK UP WHERE YOU LEFT OFF',
+                  'RESUME WATCHING',
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
                 const SizedBox(height: 11),
@@ -314,7 +310,7 @@ class _AnimatedBrandLogoState extends State<_AnimatedBrandLogo>
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
           child: SvgPicture.asset(
-            'assets/vido_logo_icon.svg',
+            'assets/vido_icon_centered.svg',
             width: 48,
             height: 48,
             fit: BoxFit.cover,
@@ -348,8 +344,8 @@ class _LibraryCount extends StatelessWidget {
         children: [
           Text(
             '$count',
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(color: AppColors.cyan, fontSize: 17),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           Text('VIDEOS', style: Theme.of(context).textTheme.labelSmall),
         ],
@@ -437,29 +433,31 @@ class _FeaturedCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.cyan.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(
-                          color: AppColors.cyan.withValues(alpha: 0.26),
+                    if (eyebrow.isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.cyan.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(
+                            color: AppColors.cyan.withValues(alpha: 0.26),
+                          ),
+                        ),
+                        child: Text(
+                          eyebrow,
+                          style: const TextStyle(
+                            color: AppColors.cyan,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.15,
+                          ),
                         ),
                       ),
-                      child: Text(
-                        eyebrow,
-                        style: const TextStyle(
-                          color: AppColors.cyan,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.15,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 11),
+                      const SizedBox(height: 11),
+                    ],
                     Text(
                       title,
                       maxLines: 1,
@@ -467,14 +465,16 @@ class _FeaturedCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(color: Colors.white, fontSize: 24),
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 13,
+                        ),
                       ),
-                    ),
+                    ],
                     const SizedBox(height: 14),
                     Row(
                       children: [

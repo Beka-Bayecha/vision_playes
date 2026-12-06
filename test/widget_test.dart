@@ -31,41 +31,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('shows the animated brand before opening the dashboard', (
+  testWidgets('opens the dashboard without a second logo splash', (
     tester,
   ) async {
-    final preferences = await SharedPreferences.getInstance();
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          mediaRepositoryProvider.overrideWithValue(repository),
-          sharedPreferencesProvider.overrideWithValue(preferences),
-        ],
-        child: const VisionPlayApp(),
-      ),
-    );
+    await pumpApp(tester);
 
-    await tester.pump();
-    expect(find.byKey(const ValueKey('opening-logo')), findsOneWidget);
-    expect(find.byKey(const ValueKey('opening-music-note')), findsOneWidget);
-    final noteBefore = tester
-        .widget<Transform>(
-          find.byKey(const ValueKey('opening-music-note-motion')),
-        )
-        .transform
-        .getTranslation()
-        .y;
-    await tester.pump(const Duration(milliseconds: 500));
-    final noteDuring = tester
-        .widget<Transform>(
-          find.byKey(const ValueKey('opening-music-note-motion')),
-        )
-        .transform
-        .getTranslation()
-        .y;
-    expect(noteDuring, lessThan(noteBefore - 10));
-
-    await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('opening-logo')), findsNothing);
     expect(find.text('Good evening.'), findsOneWidget);
   });
@@ -97,7 +67,54 @@ void main() {
     expect(find.text('Good evening.'), findsOneWidget);
     expect(find.text('Evening walk.mp4'), findsWidgets);
 
-    expect(find.text('PICK UP WHERE YOU LEFT OFF'), findsOneWidget);
+    expect(find.text('YOUR PERSONAL CINEMA'), findsNothing);
+    expect(find.text('YOUR PRIVATE CINEMA'), findsNothing);
+    expect(find.text('CONTINUE WATCHING'), findsNothing);
+    expect(find.text('Pick up right where you left off.'), findsNothing);
+    expect(find.text('PICK UP WHERE YOU LEFT OFF'), findsNothing);
+    expect(find.text('RESUME WATCHING'), findsOneWidget);
+    expect(find.text('Resume watching'), findsOneWidget);
+
+    final count = tester.widget<Text>(find.text('0'));
+    final videosLabel = tester.widget<Text>(find.text('VIDEOS'));
+    expect(count.style?.color, videosLabel.style?.color);
+    expect(count.style?.fontWeight, FontWeight.w700);
+  });
+
+  testWidgets('home video menu confirms before deleting an imported video', (
+    tester,
+  ) async {
+    repository.media['delete-file'] = MediaItem(
+      id: 'delete-file',
+      title: 'Clip to delete.mp4',
+      source: 'not-present-file',
+      kind: MediaKind.file,
+      lastPlayedAt: 100,
+    );
+    await pumpApp(tester);
+
+    await tester.drag(
+      find.byType(CustomScrollView).first,
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+    final moreActions = find.byTooltip('More actions').first;
+    await tester.ensureVisible(moreActions);
+    await tester.tap(moreActions);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete video'), findsOneWidget);
+    final deleteAction = find.text('Delete video');
+    await tester.ensureVisible(deleteAction);
+    await tester.pumpAndSettle();
+    await tester.tap(deleteAction);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete video?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete video?'), findsNothing);
+    expect(repository.media.containsKey('delete-file'), isTrue);
   });
 
   testWidgets('bottom navigation opens the saved streams section', (

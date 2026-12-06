@@ -101,6 +101,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/vido_logo_icon.svg
+    - assets/vido_icon_centered.svg
     - assets/vido_launcher.png
 
   # To add assets to your application, add an assets section, like this:
